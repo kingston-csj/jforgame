@@ -1,6 +1,6 @@
 ### Ⅰ. 简介
 
-- `jforgame-orm` 是专为游戏领域设计的轻量级ORM框架
+- `jforgame-orm` 是专为游戏领域设计、绑定 MySQL 的轻量级 ORM 框架。`jforgame-persist` 保持数据库无关，负责异步调度、合并和重试；需要兼容多种数据库时建议使用 Hibernate / Spring Data JPA。(绑定mysql数据库，不支持其他数据库)
 - 游戏领域ORM特性：
   - **单表操作**：每次操作只涉及一张表，无需事务保证一致性
   - **缓存优先**：数据先写入内存缓存，保证响应速度
@@ -9,7 +9,7 @@
 - 自定义ORM框架特点：
   1. 提供类似Apache DbUtils的API，超轻量级，完美适配游戏服务器ORM特性
   2. 支持多数据源
-  3. 支持全量字段更新和增量字段更新
+  3. 支持全量字段更新
   4. 支持ORM属性数据转换 `javax.persistence.AttributeConverter`
   5. 支持自动数据库表创建和字段添加，但不自动删除字段或更改字段类型
   6. 提供多种异步持久化容器
@@ -38,14 +38,16 @@ DDL工具特点：
 | 状态 | 说明 |
 | --- | --- |
 | `NORMAL` | 正常状态，无需持久化 |
-| `UPDATE` | 待更新状态，需要更新到数据库 |
-| `INSERT` | 新增状态，需要插入到数据库 |
+| `SAVE` | 普通保存，通过 MySQL upsert 插入或更新 |
+| `UPDATE` | 显式更新，只执行 UPDATE |
+| `INSERT` | 显式新增，只执行 INSERT，重复键时报错 |
 | `DELETE` | 删除状态，准备从数据库物理删除 |
+| `DELETED` | 删除完成，当前实例的终态 |
 
 实体生命周期钩子方法：
-- `afterLoad()`：从数据库加载完成后调用，标记实体为持久化状态
-- `beforeSave()`：持久化前调用，自动识别实体是更新还是插入状态
-- `afterSave()`：持久化后调用，重置实体为普通状态
+- `afterLoad()`：加载后执行业务初始化钩子，不维护数据库存在性标记
+- `beforeSave()`：提交时准备 SAVE；保留显式操作和删除意图
+- `afterSave(executed, hasPending)`：成功后确认实际操作，保留后来提交的保存或删除意图
 
 ### Ⅳ. 主要注解
 
@@ -125,66 +127,55 @@ OrmEngine.run(properties, dataSource);
 OrmTemplate ormTemplate = new OrmTemplate(dataSource);
 
 // 查询实体
-Player player = ormTemplate.queryOne(Player.class, 1L);
+Player player = ormTemplate.queryOne("SELECT * FROM player WHERE id = ?", Player.class, 1L);
 
 // 查询列表
-List<Player> players = ormTemplate.queryList("SELECT * FROM player WHERE level > ?", Player.class, 10);
+List<Player> players = ormTemplate.queryMany("SELECT * FROM player WHERE level > 10", Player.class);
 
-// 插入实体
+// 普通保存无需判断对象是否已经入库
 Player newPlayer = new Player();
 newPlayer.setId(100L);
 newPlayer.setName("test");
-newPlayer.markAsNew();  // 标记为新增状态
-ormTemplate.save(newPlayer);
+ormTemplate.executeUpsert(newPlayer);
 
-// 更新实体
+// 已存在则全量更新，包括 null；不存在则插入
 player.setLevel(20);
-player.markAsModified();  // 标记为修改状态
-ormTemplate.save(player);
+ormTemplate.executeUpsert(player);
 
-// 增量更新（只更新指定字段）
-player.setGold(1000);
-player.addModifiedColumn("gold");  // 只更新gold字段
-ormTemplate.save(player);
+// 显式新增（重复键报错）/ 更新 / 删除
+ormTemplate.executeInsert(newPlayer);
+ormTemplate.executeUpdate(player);
+ormTemplate.executeDelete(player);
 
-// 删除实体
-player.markAsSoftDeleted();  // 标记为删除状态
-ormTemplate.save(player);
 ```
 
 #### 4. 执行任意SQL
 
 ```java
 // 查询返回Map
-Map<String, Object> result = ormTemplate.selectOne("SELECT COUNT(*) as count FROM player");
+Map<String, Object> result = ormTemplate.queryMap("SELECT COUNT(*) as count FROM player");
 
 // 查询返回Map列表
-List<Map<String, Object>> results = ormTemplate.selectAll("SELECT * FROM player WHERE level > 10");
+List<Map<String, Object>> results = ormTemplate.queryMapList("SELECT * FROM player WHERE level > 10");
 
 // 执行更新SQL
-int affectedRows = ormTemplate.update("UPDATE player SET gold = gold + 100 WHERE level > 10");
+int affectedRows = ormTemplate.executeUpdate("UPDATE player SET gold = gold + 100 WHERE level > 10");
 ```
 
-### Ⅶ. 增量更新
-
-框架支持增量字段更新，只更新变化的字段，提高性能：
-
-```java
-// 方式一：手动添加需要更新的字段
-player.setGold(1000);
-player.setLevel(20);
-player.addModifiedColumn("gold", "level");
-ormTemplate.save(player);
-
-// 方式二：强制保存所有字段（如玩家登出时）
-player.forceSaveAll();
-ormTemplate.save(player);
-```
-
-### Ⅷ. 注意事项
+### Ⅶ. 注意事项
 
 1. **主键类型**：主键字段不能是基本类型，只能是包装类型或String类型
 2. **实体继承**：所有需要持久化的实体类都应继承 `BaseEntity`
 3. **钩子方法**：确保正确调用 `afterLoad()`、`beforeSave()`、`afterSave()` 钩子方法
 4. **事务支持**：本框架不支持事务，如需事务请使用其他方案
 5. **连接管理**：所有CRUD方法会自动关闭数据库连接，避免在事务环境中使用
+### MySQL 保存语义
+
+- `executeUpsert()` 使用参数化 `INSERT ... ON DUPLICATE KEY UPDATE`，更新所有映射的非主键字段，包括 null。复合主键不参与更新；只有主键的表使用无操作赋值。
+- MySQL 的任何主键或唯一索引冲突都可能触发更新。有其他业务唯一索引时，必须确认允许该冲突语义；否则使用显式 INSERT / UPDATE。
+- 更新分支复用插入分支的字段转换结果，不使用 `REPLACE INTO` 或已弃用的 `VALUES(column)` 语法。
+- 返回值遵循 MySQL 影响行数语义，0 也是成功的无变化保存，不能据此判断记录不存在。
+- `OrmTemplate` 是底层 SQL 执行器，不调用生命周期钩子；demo 的 `OrmDbStrategy` 通过 persist 容器协调钩子和成功确认。
+- 普通 SAVE 后提交 DELETE 会合并为 DELETE，不会按“尚未入库”取消。执行中的 SAVE 完成后仍会执行后续 DELETE。
+- upsert 不提供版本检查或跨进程删除保护。同 key 应交给同一持久化容器串行处理，删除完成的实例不能再次保存；旧快照在其他进程保存仍可能重建记录。
+- 已移除 `persistent`、`existedInDb()`、`markPersistent()` 和 `autoChangedStatus()`；普通保存使用 `markForSave()` / `beforeSave()`。

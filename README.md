@@ -10,7 +10,7 @@
   * 通信协议支持json/protobuf或普通javabean，为客户端提供多种选择 
   * 一键导出csharp/typescript等客户端语言的通信协议，参考CSharpProtocolGenerator工具
   * 内置跨进程通信，强大的客户端异步/同步api，轻松实现跨服业务
-  * 使用自定义的轻量级orm工具库，支持多数据源，自动建表增加字段，支持表字段全量/增量更新
+  * 使用自定义的轻量级orm工具库，支持多数据源，自动建表增加字段，支持表字段全量更新
   * 框架提供多种组件，可以直接二次开发业务逻辑  
   * 不停机热更代码，不停机热更配置，运维，运营不掉线
   * 喜欢Go语言，这里也支持  --> [Go版游戏服务器](https://github.com/kingston-csj/gforgame)  
@@ -127,7 +127,7 @@ jforgame采用组件化的方式，每个模块都是一个独立的组件，用
 
 
    ##  贡献代码
-    - 非常欢迎大家一起来维护这个项目，提交代码的时候请按以下规范
+   非常欢迎大家一起来维护这个项目，提交代码的时候请按以下规范
     ```
     feat[模块]：新增功能
     fix[模块]：修复缺陷/BUG
@@ -137,7 +137,7 @@ jforgame采用组件化的方式，每个模块都是一个独立的组件，用
     upgrade[模块]：升级依赖/插件版本
     clean[模块]：移除废弃工具方法与冗余代码
     ```
-e
+
    ## 特别鸣谢
    感谢网友[CarsonQizhao](https://github.com/CarsonQizhao)提供的commons多个优秀的工具类;  
    感谢网友[wupeng0528](https://github.com/wupeng0528)为threadmodel模块引入Akka风格的Actor配置系统;    

@@ -59,10 +59,10 @@ status() {
 }
 
 help() {
-  echo "--stop: stop the web server if is running"
-  echo "--start: start the web server if isnot running, return otherwise "
+  echo "--stop: stop the server if is running"
+  echo "--start: start the server if not running, return otherwise "
   echo "--restart: stop the old server before staring"
-  echo "--status: show sever status, inclduing running staus and base jvm info"
+  echo "--status: show sever status, including running staus and base jvm info"
 }
 
 if [ $1 == "start" ]; then

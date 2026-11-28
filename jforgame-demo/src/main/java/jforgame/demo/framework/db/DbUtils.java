@@ -113,6 +113,10 @@ public class DbUtils {
         return OrmTemplate.executeUpdate(sql);
     }
 
+    public static int executeUpsert(StatefulEntity entity) throws SQLException {
+        return getConnection(DB_USER).executeUpsert(entity);
+    }
+
     public static int executePreparedUpdate(StatefulEntity entity) throws SQLException {
         OrmTemplate OrmTemplate = getConnection(DB_USER);
         return OrmTemplate.executeUpdate(entity);

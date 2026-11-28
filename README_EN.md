@@ -12,7 +12,7 @@ jforgame is a lightweight, high-performance mobile game server framework written
 - Communication protocols support JSON, Protobuf and standard JavaBeans, offering multiple options for client integration
 - One-click export of communication protocols for client-side languages such as C# and TypeScript (refer to CSharpProtocolGenerator tool)
 - Built-in inter-process communication, with powerful asynchronous/synchronous client APIs to easily implement cross-server business logic
-- Adopts a custom lightweight ORM library, supporting multiple data sources, automatic table creation and field addition, as well as full/incremental table field updates
+- Adopts a custom lightweight ORM library, supporting multiple data sources, automatic table creation and field addition, as well as full table field updates
 - Rich built-in framework components ready for direct secondary business development
 - Supports hot code replacement and hot configuration updates without server shutdown, ensuring uninterrupted game operation and maintenance
 - A Go version for game server development is also available → [gforgame](https://github.com/kingston-csj/gforgame)

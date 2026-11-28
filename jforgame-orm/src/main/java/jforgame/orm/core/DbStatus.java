@@ -10,6 +10,10 @@ public enum DbStatus {
      */
     NORMAL,
     /**
+     * Save through MySQL upsert, without inferring whether the row exists.
+     */
+    SAVE,
+    /**
      * Needs update
      */
     UPDATE,
@@ -21,6 +25,11 @@ public enum DbStatus {
      * Needs delete. Once an entity is deleted, it cannot be re-inserted into the database.
      */
     DELETE,
+
+    /**
+     * Deletion completed (or a pending insert was cancelled). Terminal state.
+     */
+    DELETED,
 
     ;
 }

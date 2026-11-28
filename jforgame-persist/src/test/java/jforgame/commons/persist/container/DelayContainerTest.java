@@ -2,6 +2,7 @@ package jforgame.commons.persist.container;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -77,7 +78,7 @@ public class DelayContainerTest {
         int saveCount = 0;
 
         @Override
-        public void doSave(Entity<?> entity) throws Exception {
+        public void doSave(Entity<?> entity, PersistOperation operation) throws Exception {
             saveCount++;
         }
     }

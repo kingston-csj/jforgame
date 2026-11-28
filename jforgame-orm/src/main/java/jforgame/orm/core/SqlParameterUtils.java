@@ -9,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * SQL parameter utility class.
@@ -28,36 +27,27 @@ class SqlParameterUtils {
     }
 
     /**
+     * Read and convert each field once, reusing the same values in both upsert clauses.
+     */
+    public static List<Object> getUpsertParameters(StatefulEntity entity, OrmBridge bridge) {
+        List<String> properties = bridge.listAllProperties();
+        List<Object> insertValues = getFieldValues(entity, properties, bridge);
+        List<Object> parameters = new ArrayList<>(insertValues);
+        List<String> primaryKeys = bridge.getPrimaryKeyProperties();
+        for (int i = 0; i < properties.size(); i++) {
+            if (!primaryKeys.contains(properties.get(i))) {
+                parameters.add(insertValues.get(i));
+            }
+        }
+        return parameters;
+    }
+
+    /**
      * Get parameter values for update SQL
      */
     public static List<Object> getUpdateParameters(StatefulEntity entity, OrmBridge bridge) {
-        Set<String> columns = entity.getAllModifiedColumns();
-        boolean saveAll = entity.isSaveAll();
-
-        List<Object> updateValues = new ArrayList<>();
+        List<Object> updateValues = getFieldValues(entity, bridge.listAllProperties(), bridge);
         List<Object> whereValues = new ArrayList<>();
-
-        // Get parameters for SET clause
-        for (String property : bridge.listAllProperties()) {
-            if (!saveAll && !columns.contains(property)) {
-                continue;
-            }
-
-            try {
-                FieldMetaData metadata = bridge.getFieldMetadataMap().get(property);
-                if (metadata == null) {
-                    throw new IllegalStateException("FieldMetaData is null, property: " + property);
-                }
-                Object value = metadata.getField().get(entity);
-                if (metadata.getConverter() != null) {
-                    value = metadata.getConverter().convertToDatabaseColumn(value);
-                }
-                updateValues.add(value);
-            } catch (Exception e) {
-                logger.error("Failed to get field value for property: {}", property, e);
-                throw new AttributeConversionException(e);
-            }
-        }
 
         // Get parameters for   WHERE clause
         for (String property : bridge.getPrimaryKeyProperties()) {

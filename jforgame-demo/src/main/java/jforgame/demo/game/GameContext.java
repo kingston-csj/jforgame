@@ -15,9 +15,9 @@ public class GameContext {
 
     public static GmManager gmManager = new GmManager();
 
-    public static PlayerManager playerManager = new PlayerManager();
+    public static PlayerManager playerManager;
 
-    public static SkillManager skillManager = new SkillManager();
+    public static SkillManager skillManager;
 
     public static EventBus eventBus = new EventBus();
 

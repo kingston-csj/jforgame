@@ -2,6 +2,7 @@ package jforgame.commons.persist.dlq;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -64,7 +65,7 @@ public class DeadLetterListenerTest {
 
         SavingStrategy successStrategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> entity) throws Exception {
+            public void doSave(Entity<?> entity, PersistOperation operation) throws Exception {
             }
         };
         dlq.reprocess("TestEntity@1", successStrategy);

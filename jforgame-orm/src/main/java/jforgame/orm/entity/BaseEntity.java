@@ -9,9 +9,9 @@ import java.io.Serializable;
  * Base entity class.
  * All entity classes that need to be persisted should inherit from this class.
  * Special attention to the following hook methods that must be properly integrated. The best way is to encapsulate them in the underlying layer, not guaranteed by business code.
- * 1. {@link #afterLoad()} When an entity is loaded from the database, this method should be called. Mainly used to mark the entity as persistent state, for automatically identifying whether the entity should be updated or inserted.
- * 2. {@link #beforeSave()} When an entity is about to be persisted, this method should be called. Mainly used to automatically identify whether the entity should be updated or inserted.
- * 3. {@link #afterSave()} When an entity is persisted, this method should be called. Used to reset the entity to normal state.
+ * 1. {@link #afterLoad()} Invokes the business initialization hook after loading.
+ * 2. {@link #beforeSave()} Prepares a MySQL upsert unless an explicit operation is pending.
+ * 3. {@link #afterSave()} After successful persistence, resets inserts/updates to normal and completes pending deletions.
  */
 public abstract class BaseEntity<Id extends Comparable<Id> & Serializable> extends StatefulEntity
         implements Entity<Id> {
@@ -27,11 +27,8 @@ public abstract class BaseEntity<Id extends Comparable<Id> & Serializable> exten
     /**
      * Hook after loading from database.
      * When an entity is loaded from the database, this method should be called.
-     * This method will mark the entity as persistent state, for automatically identifying whether the entity should be updated or inserted.
-     * If it is a newly instantiated instance, do NOT call this method, otherwise it will cause insert failure.
      */
     public final void afterLoad() {
-        markPersistent();
         onAfterLoad();
     }
 
@@ -45,8 +42,11 @@ public abstract class BaseEntity<Id extends Comparable<Id> & Serializable> exten
     /**
      * Before an entity is persisted, this method should be called.
      */
-    public final void beforeSave() {
-        autoChangedStatus();
+    public final synchronized void beforeSave() {
+        if (isDeleted()) {
+            return;
+        }
+        markForSave();
         this.onBeforeSave();
     }
 
@@ -57,14 +57,33 @@ public abstract class BaseEntity<Id extends Comparable<Id> & Serializable> exten
     }
 
     /**
-     * After an entity is persisted, this method should be called.
+     * Call only after successful persistence. Failed deletions must remain pending for retry.
      */
-    public final void afterSave() {
-        // Has been persisted once, definitely persistent. If delete operation was executed, cannot be saved again.
-        markPersistent();
-        this.statusRef.set(DbStatus.NORMAL);
-        this.modifiedColumns.clear();
-        this.saveAll.compareAndSet(true, false);
+    public final synchronized void afterSave() {
+        if (isDeleted()) {
+            return;
+        }
+        afterSave(getStatus(), false);
+    }
+
+    /**
+     * Confirm the operation actually executed. Later DELETE intent must survive
+     * a SAVE/INSERT/UPDATE acknowledgement.
+     */
+    public final synchronized void afterSave(DbStatus executed, boolean hasPending) {
+        if (executed != DbStatus.SAVE && executed != DbStatus.INSERT
+                && executed != DbStatus.UPDATE && executed != DbStatus.DELETE) {
+            return;
+        }
+        this.statusRef.updateAndGet(currentStatus -> {
+            if (executed == DbStatus.DELETE) {
+                return DbStatus.DELETED;
+            }
+            if (currentStatus == DbStatus.DELETE || currentStatus == DbStatus.DELETED) {
+                return currentStatus;
+            }
+            return hasPending ? currentStatus : DbStatus.NORMAL;
+        });
         onAfterSave();
     }
 

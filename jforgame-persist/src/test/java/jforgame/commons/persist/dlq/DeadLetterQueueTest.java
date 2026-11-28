@@ -2,6 +2,7 @@ package jforgame.commons.persist.dlq;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -94,7 +95,7 @@ public class DeadLetterQueueTest {
 
         SavingStrategy successStrategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> e) throws Exception {
+            public void doSave(Entity<?> e, PersistOperation operation) throws Exception {
                 // Success
             }
         };
@@ -114,7 +115,7 @@ public class DeadLetterQueueTest {
 
         SavingStrategy failStrategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> e) throws Exception {
+            public void doSave(Entity<?> e, PersistOperation operation) throws Exception {
                 throw new Exception("reprocess failed");
             }
         };
@@ -129,7 +130,7 @@ public class DeadLetterQueueTest {
     public void testReprocessNonExistentKey() {
         SavingStrategy strategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> e) throws Exception {
+            public void doSave(Entity<?> e, PersistOperation operation) throws Exception {
             }
         };
         assertFalse(dlq.reprocess("nonexistent", strategy));
@@ -146,7 +147,7 @@ public class DeadLetterQueueTest {
 
         SavingStrategy successStrategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> e) throws Exception {
+            public void doSave(Entity<?> e, PersistOperation operation) throws Exception {
             }
         };
 
@@ -206,7 +207,7 @@ public class DeadLetterQueueTest {
 
         SavingStrategy successStrategy = new SavingStrategy() {
             @Override
-            public void doSave(Entity<?> e) throws Exception {
+            public void doSave(Entity<?> e, PersistOperation operation) throws Exception {
             }
         };
         dlq.reprocess(key, successStrategy);

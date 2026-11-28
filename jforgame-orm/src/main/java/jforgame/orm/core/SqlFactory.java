@@ -1,10 +1,7 @@
 package jforgame.orm.core;
 
-import jforgame.orm.entity.StatefulEntity;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 /**
  * SQL factory class - responsible for generating various SQL statements.
@@ -34,26 +31,40 @@ class SqlFactory {
 
         return INSERT_INTO + bridge.getTableName() + " (" +
                 String.join(COMMA + SPACE, wrapColumns(columns)) +
-                ") " + VALUES + "(" +
+                ")" + VALUES + "(" +
                 String.join(COMMA + SPACE, createPlaceholders(properties.size())) +
                 ")";
     }
 
     /**
+     * MySQL upsert. Bind update values explicitly, avoiding deprecated VALUES(column) syntax.
+     * Primary keys identify the row and are never overwritten on a duplicate key.
+     */
+    public static String createUpsertPreparedSql(OrmBridge bridge) {
+        List<String> assignments = new ArrayList<>();
+        List<String> primaryKeys = bridge.getPrimaryKeyProperties();
+        for (String property : bridge.listAllProperties()) {
+            if (!primaryKeys.contains(property)) {
+                assignments.add(wrapColumn(getColumnName(property, bridge)) + EQUALS + "?");
+            }
+        }
+        if (assignments.isEmpty()) {
+            // A primary-key-only entity still needs a valid duplicate-key clause.
+            String column = wrapColumn(getColumnName(primaryKeys.get(0), bridge));
+            assignments.add(column + EQUALS + column);
+        }
+        return createInsertPreparedSql(bridge) + " ON DUPLICATE KEY UPDATE "
+                + String.join(COMMA + SPACE, assignments);
+    }
+
+    /**
      * Create update SQL (parameterized version)
      */
-    public static String createUpdatePreparedSql(StatefulEntity entity, OrmBridge bridge) {
-        Set<String> columns = entity.getAllModifiedColumns();
-        boolean saveAll = entity.isSaveAll();
-
+    public static String createUpdatePreparedSql(OrmBridge bridge) {
         List<String> updateColumns = new ArrayList<>();
 
         // Build SET clause
         for (String property : bridge.listAllProperties()) {
-            if (!saveAll && !columns.contains(property)) {
-                continue;
-            }
-
             String column = getColumnName(property, bridge);
             updateColumns.add(wrapColumn(column) + EQUALS + "?");
         }

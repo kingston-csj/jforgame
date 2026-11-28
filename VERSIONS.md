@@ -480,10 +480,15 @@
 
 ### jforgame-persist
     从commons升级为独立模块
+    采用分离状态与操作方式，解决持久化状态不一致问题
+    去掉commons包名
 
 ### jforgame-socket-mina
-
     DefaultClientSocketIoHandler更名为CallbackHandler
+
+### jforgame-orm
+    去掉字段增量更新操作（实际业务意义不大）
+    深度绑定mysql数据库，例如upsert操作
 
 ### jforgame-socket-core
     MessageHandler更名为IoMessageFilter，messageReceived更名为filter，强调io层处理
@@ -503,5 +508,14 @@
 ### jforgame-socket-threadmodel
     从jforgame-socket-core模块拆分，用于聚合socket与线程模型
 
+[//]: # (### jforgame-cache)
+
+[//]: # (    使用CacheOptions以支持不同表有不同的缓存策略)
+
+
+
+## V6.0.0 api变动！！ TODO 
+    ### jforgame-orm
+    拓展对其他关系型数据库的支持，例如sql相关的拼接，默认使用mysql
 
 

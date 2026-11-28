@@ -81,4 +81,16 @@ public final class SplitUtil {
         return result;
     }
 
+    public static int[] toIntArray(String params, String delimiter) {
+        if (StringUtil.isEmpty(params)) {
+            return new int[0];
+        }
+        String[] splits = params.split(delimiter);
+        int[] result = new int[splits.length];
+        for (int i = 0; i < splits.length; i++) {
+            result[i] = NumberUtil.intValue(splits[i]);
+        }
+        return result;
+    }
+
 }

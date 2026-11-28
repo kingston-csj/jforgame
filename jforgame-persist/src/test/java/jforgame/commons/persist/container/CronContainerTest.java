@@ -2,9 +2,16 @@ package jforgame.commons.persist.container;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.quartz.JobDataMap;
+import org.quartz.JobExecutionContext;
+
+import java.lang.reflect.Proxy;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -31,12 +38,17 @@ public class CronContainerTest {
     }
 
     @Test
-    public void testReceiveEntity() {
+    public void testReceiveEntity() throws Exception {
         TestEntity entity = new TestEntity(1, "test");
         container.receive(entity);
         assertEquals(1, container.size());
-        // Give some time for next cron trigger
-        sleep(65000);
+        JobDataMap data = new JobDataMap();
+        data.put("cronContainer", container);
+        JobExecutionContext context = (JobExecutionContext) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{JobExecutionContext.class},
+                (proxy, method, args) -> method.getName().equals("getMergedJobDataMap") ? data : null);
+        new CronContainer.CronPersistJob().execute(context);
+        assertTrue(savingStrategy.saved.await(5, TimeUnit.SECONDS));
     }
 
     @Test
@@ -51,14 +63,6 @@ public class CronContainerTest {
         container.receive(new TestEntity(1, "test"));
         container.shutdownGraceful();
         // After shutdown, size may still be 0 or may have been flushed
-    }
-
-    private void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     // Test implementation classes
@@ -76,8 +80,10 @@ public class CronContainerTest {
     }
 
     private static class TestSavingStrategy implements SavingStrategy {
+        private final CountDownLatch saved = new CountDownLatch(1);
         @Override
-        public void doSave(Entity<?> entity) throws Exception {
+        public void doSave(Entity<?> entity, PersistOperation operation) throws Exception {
+            saved.countDown();
         }
     }
 }

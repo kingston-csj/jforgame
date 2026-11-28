@@ -1,5 +1,7 @@
 ### Ⅰ. Introduction
 
+This module targets MySQL. `jforgame-persist` remains database independent and handles scheduling, coalescing and retries. Use Hibernate / Spring Data JPA when database portability is required.
+
 - `jforgame-orm` is a lightweight ORM framework designed specifically for the game domain
 - Game domain ORM characteristics:
   - **Single table operations**: Each operation involves only one table, no transaction needed for consistency guarantee
@@ -9,7 +11,7 @@
 - Custom ORM framework features:
   1. Provides API similar to Apache DbUtils, super lightweight, perfectly adapted to ORM characteristics of game servers
   2. Supports multiple data sources
-  3. Supports full field update and incremental field update
+  3. Supports full field update
   4. Supports ORM attribute data conversion `javax.persistence.AttributeConverter`
   5. Supports automatic database schema table creation and field addition, but will not automatically delete fields or change field types
   6. Provides multiple async persistence containers
@@ -38,14 +40,16 @@ Entity objects have various database states for tracking persistence operations:
 | State | Description |
 | --- | --- |
 | `NORMAL` | Normal state, no need to persist |
-| `UPDATE` | Modified state, needs to be updated to database |
-| `INSERT` | New state, needs to be inserted into database |
-| `DELETE` | Deleted state, ready to be physically deleted from database |
+| `SAVE` | Default save through MySQL upsert |
+| `UPDATE` | Explicit UPDATE only |
+| `INSERT` | Explicit INSERT only; duplicate keys fail |
+| `DELETE` | Pending physical deletion |
+| `DELETED` | Deletion complete; terminal for this instance |
 
 Entity lifecycle hook methods:
-- `afterLoad()`: Called after loading from database, marks entity as persistent state
-- `beforeSave()`: Called before persistence, automatically identifies whether entity should be updated or inserted
-- `afterSave()`: Called after persistence, resets entity to normal state
+- `afterLoad()`: Runs business initialization after loading; no row-existence flag is maintained
+- `beforeSave()`: Prepares SAVE while preserving explicit operations and deletion intent
+- `afterSave(executed, hasPending)`: Acknowledges the successful operation while retaining later requests
 
 ### Ⅳ. Main Annotations
 
@@ -125,66 +129,54 @@ OrmEngine.run(properties, dataSource);
 OrmTemplate ormTemplate = new OrmTemplate(dataSource);
 
 // Query entity
-Player player = ormTemplate.queryOne(Player.class, 1L);
+Player player = ormTemplate.queryOne("SELECT * FROM player WHERE id = ?", Player.class, 1L);
 
 // Query list
-List<Player> players = ormTemplate.queryList("SELECT * FROM player WHERE level > ?", Player.class, 10);
+List<Player> players = ormTemplate.queryMany("SELECT * FROM player WHERE level > 10", Player.class);
 
-// Insert entity
+// Save without inferring whether a row already exists
 Player newPlayer = new Player();
 newPlayer.setId(100L);
 newPlayer.setName("test");
-newPlayer.markAsNew();  // Mark as new state
-ormTemplate.save(newPlayer);
+ormTemplate.executeUpsert(newPlayer);
 
-// Update entity
+// Full save, including null values
 player.setLevel(20);
-player.markAsModified();  // Mark as modified state
-ormTemplate.save(player);
+ormTemplate.executeUpsert(player);
 
-// Incremental update (only update specified fields)
-player.setGold(1000);
-player.addModifiedColumn("gold");  // Only update gold field
-ormTemplate.save(player);
+// Strict insert / update / delete
+ormTemplate.executeInsert(newPlayer);
+ormTemplate.executeUpdate(player);
+ormTemplate.executeDelete(player);
 
-// Delete entity
-player.markAsSoftDeleted();  // Mark as deleted state
-ormTemplate.save(player);
 ```
 
 #### 4. Execute Arbitrary SQL
 
 ```java
 // Query returning Map
-Map<String, Object> result = ormTemplate.selectOne("SELECT COUNT(*) as count FROM player");
+Map<String, Object> result = ormTemplate.queryMap("SELECT COUNT(*) as count FROM player");
 
 // Query returning Map list
-List<Map<String, Object>> results = ormTemplate.selectAll("SELECT * FROM player WHERE level > 10");
+List<Map<String, Object>> results = ormTemplate.queryMapList("SELECT * FROM player WHERE level > 10");
 
 // Execute update SQL
-int affectedRows = ormTemplate.update("UPDATE player SET gold = gold + 100 WHERE level > 10");
+int affectedRows = ormTemplate.executeUpdate("UPDATE player SET gold = gold + 100 WHERE level > 10");
 ```
 
-### Ⅶ. Incremental Update
-
-The framework supports incremental field update, only updating changed fields to improve performance:
-
-```java
-// Method 1: Manually add fields to update
-player.setGold(1000);
-player.setLevel(20);
-player.addModifiedColumn("gold", "level");
-ormTemplate.save(player);
-
-// Method 2: Force save all fields (e.g., when player logs out)
-player.forceSaveAll();
-ormTemplate.save(player);
-```
-
-### Ⅷ. Notes
+### Ⅶ. Notes
 
 1. **Primary key type**: Primary key field cannot be primitive type, must be wrapper type or String type
 2. **Entity inheritance**: All entity classes that need to be persisted should inherit `BaseEntity`
 3. **Hook methods**: Ensure correct calling of `afterLoad()`, `beforeSave()`, `afterSave()` hook methods
 4. **Transaction support**: This framework does not support transactions, use other solutions if needed
 5. **Connection management**: All CRUD methods will automatically close database connections, avoid using in transaction environments
+### MySQL save semantics
+
+- `executeUpsert()` uses parameterized `INSERT ... ON DUPLICATE KEY UPDATE`. All mapped non-primary-key fields are updated, including nulls. Composite primary keys are excluded; key-only tables use a no-op assignment.
+- Any PRIMARY KEY or UNIQUE index conflict may trigger an update. Use explicit INSERT / UPDATE when that behavior is unsuitable for business unique keys.
+- The update clause reuses the converted insert values, without `REPLACE INTO` or deprecated `VALUES(column)` syntax. Zero affected rows is a successful no-op save.
+- `OrmTemplate` executes SQL without lifecycle callbacks. The demo's `OrmDbStrategy` integrates callbacks with persist coordination.
+- Pending SAVE followed by DELETE becomes DELETE; it is never cancelled as an assumed new insert. An in-flight SAVE completes before the subsequent DELETE.
+- Upsert does not provide optimistic locking or cross-process deletion protection. Route a key through one container; old snapshots saved elsewhere may recreate deleted rows.
+- Removed `persistent`, `existedInDb()`, `markPersistent()` and `autoChangedStatus()`. Use `markForSave()` / `beforeSave()` for ordinary saves.

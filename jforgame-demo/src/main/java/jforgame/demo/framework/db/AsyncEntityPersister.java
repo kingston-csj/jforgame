@@ -53,18 +53,6 @@ public class AsyncEntityPersister implements EntityPersister {
     }
 
     /**
-     * 增加更新表字段
-     * 仅更新部分字段
-     *
-     * @param entity
-     * @param columns
-     */
-    public void saveColumns(BaseEntity entity, String... columns) {
-        entity.addModifiedColumn(columns);
-        saveToDb(entity);
-    }
-
-    /**
      * 关闭数据库服务
      */
     @Override

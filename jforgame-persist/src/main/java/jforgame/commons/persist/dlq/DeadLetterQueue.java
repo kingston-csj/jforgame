@@ -2,12 +2,14 @@ package jforgame.commons.persist.dlq;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -44,6 +46,10 @@ public class DeadLetterQueue {
      */
     private final ConcurrentHashMap<String, DeadLetter> deadLetterMap = new ConcurrentHashMap<>();
 
+    // Container-owned retries preserve the failed operation and subsequent requests.
+    private final ConcurrentHashMap<String, Runnable> reprocessors = new ConcurrentHashMap<>();
+    private final Set<String> reprocessing = ConcurrentHashMap.newKeySet();
+
     /**
      * Dead letter listeners
      */
@@ -71,6 +77,11 @@ public class DeadLetterQueue {
      * @return true if moved to dead letter queue (should not retry), false if should retry
      */
     public boolean onSaveFailure(String key, Entity<?> entity, Exception ex) {
+        return onSaveFailure(key, entity, ex, null);
+    }
+
+    /** Register a container-owned replay action without exposing its task implementation. */
+    public boolean onSaveFailure(String key, Entity<?> entity, Exception ex, Runnable reprocessor) {
         int currentRetry = retryCountMap.getOrDefault(key, 0) + 1;
 
         // maxRetryCount <= 0 means retry forever, just track count
@@ -86,6 +97,9 @@ public class DeadLetterQueue {
                     ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName()
             );
             deadLetterMap.put(key, deadLetter);
+            if (reprocessor != null) {
+                reprocessors.put(key, reprocessor);
+            }
             retryCountMap.remove(key);
 
             logger.error("Entity moved to dead letter queue, key: {}, retryCount: {}, error: {}",
@@ -132,20 +146,45 @@ public class DeadLetterQueue {
      * @return true if reprocess succeeded, false if key not found or save failed
      */
     public boolean reprocess(String key, SavingStrategy strategy) {
-        DeadLetter deadLetter = deadLetterMap.remove(key);
+        if (!reprocessing.add(key)) {
+            return false;
+        }
+        try {
+            return reprocessOnce(key, strategy);
+        } finally {
+            reprocessing.remove(key);
+        }
+    }
+
+    private boolean reprocessOnce(String key, SavingStrategy strategy) {
+        DeadLetter deadLetter = deadLetterMap.get(key);
         if (deadLetter == null) {
             return false;
         }
         Entity<?> entity = deadLetter.getEntity();
+        Runnable managed = reprocessors.get(key);
         boolean success = false;
         try {
-            strategy.doSave(entity);
+            if (managed != null) {
+                managed.run();
+            } else {
+                PersistOperation operation = strategy.beforeSave(entity);
+                strategy.doSave(entity, operation);
+                strategy.afterSave(entity, operation, false);
+            }
+            deadLetterMap.remove(key, deadLetter);
+            if (managed != null) {
+                reprocessors.remove(key, managed);
+            }
+            if (managed == null) {
+                onSaveSuccess(key);
+            }
             success = true;
             logger.info("Dead letter reprocessed successfully, key: {}", key);
         } catch (Exception e) {
             logger.error("Dead letter reprocess failed, key: {}", key, e);
             // Put back to dead letter queue with incremented retry count
-            deadLetterMap.put(key, new DeadLetter(
+            deadLetterMap.replace(key, deadLetter, new DeadLetter(
                     key, entity, deadLetter.getRetryCount() + 1,
                     e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()
             ));
@@ -200,6 +239,7 @@ public class DeadLetterQueue {
         int deadLetterCount = deadLetterMap.size();
         retryCountMap.clear();
         deadLetterMap.clear();
+        reprocessors.clear();
         logger.warn("DeadLetterQueue reset: cleared {} dead letters and all retry state", deadLetterCount);
     }
 
@@ -211,6 +251,7 @@ public class DeadLetterQueue {
      */
     public DeadLetter removeDeadLetter(String key) {
         DeadLetter removed = deadLetterMap.remove(key);
+        reprocessors.remove(key);
         if (removed != null) {
             logger.info("Dead letter removed, key: {}", key);
         }
@@ -279,6 +320,9 @@ public class DeadLetterQueue {
      * @param entity the latest entity state to update the snapshot with
      */
     public void updateDeadEntity(String key, Entity<?> entity) {
+        if (reprocessors.containsKey(key)) {
+            return;
+        }
         DeadLetter existing = deadLetterMap.get(key);
         if (existing == null) {
             return;

@@ -48,6 +48,13 @@ public abstract class Stateful {
     public abstract boolean isSoftDeleted();
 
     /**
+     * Whether deletion has completed and this instance must no longer be persisted.
+     */
+    public boolean isDeleted() {
+        return getStatus() == DbStatus.DELETED;
+    }
+
+    /**
      * Mark entity as new state (ready to insert into database).
      */
     public abstract void markAsNew();
