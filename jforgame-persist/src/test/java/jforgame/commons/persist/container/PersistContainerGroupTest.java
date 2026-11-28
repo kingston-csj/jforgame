@@ -3,6 +3,7 @@ package jforgame.commons.persist.container;
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.HashShardingStrategy;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
 import jforgame.commons.persist.strategy.ShardingStrategy;
 import org.junit.After;
 import org.junit.Before;
@@ -98,7 +99,7 @@ public class PersistContainerGroupTest {
 
     private static class TestSavingStrategy implements SavingStrategy {
         @Override
-        public void doSave(Entity<?> entity) throws Exception {
+        public void doSave(Entity<?> entity, PersistOperation operation) throws Exception {
         }
     }
 }

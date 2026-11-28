@@ -16,13 +16,13 @@ public @interface MessageRoute {
 
     /**
      * Corresponding module number (optional).
-     * Prefer to use this parameter instead of {@link MessageMeta#module()}, to avoid duplicate declaration of protocols in the same module.
-     * @return module number
+     * Prefer to use this parameter instead of {@link MessageMeta#module()}  avoid duplicate declaration of protocols in the same module.
      */
     short module() default 0;
 
     /**
      * Corresponding module name (optional). just for api doc
+     *
      * @return module name
      */
     String name() default "";

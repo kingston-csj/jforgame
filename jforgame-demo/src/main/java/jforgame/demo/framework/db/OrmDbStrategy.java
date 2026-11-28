@@ -2,6 +2,8 @@ package jforgame.demo.framework.db;
 
 import jforgame.commons.persist.Entity;
 import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.commons.persist.strategy.PersistOperation;
+import jforgame.orm.core.DbStatus;
 import jforgame.orm.entity.BaseEntity;
 
 /**
@@ -10,19 +12,37 @@ import jforgame.orm.entity.BaseEntity;
 public class OrmDbStrategy implements SavingStrategy {
 
     @Override
-    public void doSave(Entity<?> entity) throws Exception {
+    public PersistOperation beforeSave(Entity<?> entity) {
         BaseEntity<?> baseEntity = (BaseEntity<?>) entity;
-        // 入库前准备
-        baseEntity.beforeSave();
-        // 根据实体的状态，执行不同的入库操作
-        if (baseEntity.isSoftDeleted()) {
-            DbUtils.executeDelete(baseEntity);
-        } else if (baseEntity.isModified()) {
-            DbUtils.executePreparedUpdate(baseEntity);
-        } else if (baseEntity.isNew()) {
-            DbUtils.executePreparedInsert(baseEntity);
+        synchronized (baseEntity) {
+            baseEntity.beforeSave();
+            switch (baseEntity.getStatus()) {
+                case SAVE: return PersistOperation.SAVE;
+                case INSERT: return PersistOperation.INSERT;
+                case UPDATE: return PersistOperation.UPDATE;
+                case DELETE: return PersistOperation.DELETE;
+                default: return PersistOperation.NONE;
+            }
         }
-        // 入库后处理
-        baseEntity.afterSave();
+    }
+
+    @Override
+    public void doSave(Entity<?> entity, PersistOperation operation) throws Exception {
+        BaseEntity<?> baseEntity = (BaseEntity<?>) entity;
+        switch (operation) {
+            case SAVE: DbUtils.executeUpsert(baseEntity); break;
+            case INSERT: DbUtils.executePreparedInsert(baseEntity); break;
+            case UPDATE: DbUtils.executePreparedUpdate(baseEntity); break;
+            case DELETE: DbUtils.executeDelete(baseEntity); break;
+            case NONE: break;
+            default: throw new IllegalArgumentException("Unsupported operation: " + operation);
+        }
+    }
+
+    @Override
+    public void afterSave(Entity<?> entity, PersistOperation operation, boolean hasPending) {
+        if (operation != PersistOperation.NONE) {
+            ((BaseEntity<?>) entity).afterSave(DbStatus.valueOf(operation.name()), hasPending);
+        }
     }
 }

@@ -216,6 +216,33 @@ public class OrmTemplate {
     }
 
     /**
+     * Save a complete entity using MySQL INSERT ... ON DUPLICATE KEY UPDATE.
+     * Any unique-key conflict may select the update branch. No lifecycle hooks are invoked here;
+     * asynchronous callers acknowledge the captured operation through their saving strategy.
+     *
+     * @return MySQL affected-row count; zero is also a successful no-op save
+     */
+    public int executeUpsert(StatefulEntity entity) throws SQLException {
+        try (Connection connection = dataSource.getConnection()) {
+            OrmBridge bridge = OrmProcessor.INSTANCE.getOrmBridge(entity.getClass());
+            if (bridge == null) {
+                throw new SQLException(entity.getClass().getName() + " bridge is null");
+            }
+            String sql = SqlFactory.createUpsertPreparedSql(bridge);
+            List<Object> parameters = SqlParameterUtils.getUpsertParameters(entity, bridge);
+            try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+                for (int i = 0; i < parameters.size(); i++) {
+                    stmt.setObject(i + 1, parameters.get(i));
+                }
+                return stmt.executeUpdate();
+            }
+        } catch (Exception e) {
+            logger.error("OrmTemplate executeUpsert failed", e);
+            throw new SQLException(e);
+        }
+    }
+
+    /**
      * Execute insert on entity
      *
      * @param entity entity to insert
@@ -254,7 +281,7 @@ public class OrmTemplate {
         try (Connection connection = dataSource.getConnection()) {
             OrmBridge bridge = OrmProcessor.INSTANCE.getOrmBridge(entity.getClass());
             // Get parameterized SQL
-            String sql = SqlFactory.createUpdatePreparedSql(entity, bridge);
+            String sql = SqlFactory.createUpdatePreparedSql(bridge);
             // Get parameter values
             List<Object> parameters = SqlParameterUtils.getUpdateParameters(entity, bridge);
 

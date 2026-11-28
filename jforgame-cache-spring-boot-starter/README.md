@@ -111,6 +111,7 @@ public DatabaseAccessor databaseAccessor(DataSource dataSource) {
 使用 Spring `CacheManager`，可与 Caffeine、Redis 等缓存实现共用一套配置。
 
 - 缓存名等于实体类简单名（`BaseEntityCacheService.getCacheName()`）；
+- 容量、TTL 等表级参数完全由 Spring Boot / Spring `CacheManager` 自身的配置决定（如 Caffeine spec、Redis cache configuration），`SpringCacheStore` 不读取也不强制使用 `CacheOption` 的表级参数；
 - 若使用 Redis 等固定缓存名的实现，需要预先创建同名缓存，否则读写会抛 `IllegalStateException`；
 - 类路径存在 `CacheManager` 时由 starter 自动装配；也可以手动声明：
 
@@ -144,7 +145,33 @@ public CacheStore cacheStore() {
 }
 ```
 
-容量说明：`hardMaxSize` 是**每个 cacheName** 的硬缓存容量，软缓存容量为其 2 倍。该实现是进程内的，不提供分布式一致性。
+使用 `CacheOption` 设置全局默认值，实体通过 `@Cached` 声明差异策略：
+
+```java
+@Bean
+public CacheStore cacheStore() {
+    CacheOption options = CacheOption.builder()
+            .setMaximumSize(1_000)
+            .setExpireAfterAccessSeconds(3_600)
+            .build();
+    return new LruSoftCacheStore(options);
+}
+
+@Cached(maximumSize = 10_000, expireAfterAccessSeconds = 600)
+public class PlayerEnt implements Entity<Long> {
+    // ...
+}
+```
+
+参数说明：
+
+- `maximumSize` 是**每个 cacheName** 的硬缓存容量，软缓存容量为其 2 倍；
+- `BaseEntityCacheService` 构造时解析注解并向 Store 注册；注解未设置的字段继承全局定制值，负过期时间表示永不过期；
+- 重复注册相同配置不会重建缓存，冲突或首次使用后修改配置会报错；
+- `cleanupIntervalSeconds` 为 Store 级配置，不在注解中声明；
+- 过期清理由独立守护线程按 `cleanupIntervalSeconds` 定时扫描，不占用业务线程；
+- `LruSoftCacheStore` 实现 `AutoCloseable`，Spring 容器会在 Bean 销毁时调用 `close()` 停止清理线程；
+- 该实现是进程内的，不提供分布式一致性。
 
 ## 配置项
 
@@ -176,3 +203,5 @@ public CacheStore cacheStore() {
 - JPA 默认实现不参与外层事务，且返回的实体是游离态，不能依赖懒加载关联。
 - 缓存 key 直接使用 `Entity#getId()`，主键类型需正确实现 `equals` / `hashCode`。
 - 数据库操作成功后才会更新缓存；数据库异常时缓存保持不变。
+
+`SpringCacheStore` 的容量与过期策略由 `CacheManager` 管理，`LocalCacheStore` 没有容量和过期机制；两者遇到不同于默认值的实体注解配置会明确报错。需要注解策略时请提供 `LruSoftCacheStore` 或其他支持策略注册的 Store。

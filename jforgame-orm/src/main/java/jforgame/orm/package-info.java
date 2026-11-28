@@ -1,7 +1,8 @@
 /**
  * <p>
  * Light‑weight annotation‑driven ORM engine, implements a subset of Jakarta Persistence(JPA) annotations,
- * not a full JPA‑compliant container.
+ * Targets MySQL; database-independent scheduling belongs to jforgame-persist.
+ * This is not a full JPA‑compliant container.
  * <ul>
  * <li>Supported annotations: {@link javax.persistence.Entity}, {@link javax.persistence.Id},
  *     {@link javax.persistence.Column}, {@link javax.persistence.Table}, {@link javax.persistence.Index},
@@ -17,7 +18,7 @@
  * <ul>
  * <li>DbUtils‑like lightweight API</li>
  * <li>Multi‑data‑source support</li>
- * <li>Full‑field update and incremental partial update</li>
+ * <li>Full-field update</li>
  * <li>Safe auto DDL: create tables and add new columns, never drop or modify existing columns</li>
  * </ul>
  */

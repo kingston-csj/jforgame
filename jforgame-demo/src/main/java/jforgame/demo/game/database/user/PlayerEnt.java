@@ -1,5 +1,6 @@
 package jforgame.demo.game.database.user;
 
+import jforgame.cache.Cached;
 import jforgame.orm.entity.BaseEntity;
 
 import javax.persistence.Column;
@@ -12,6 +13,7 @@ import java.util.Arrays;
  * 玩家实体
  */
 @Entity(name = "playerent")
+@Cached(initialCapacity = 512, maximumSize = 1000, expireAfterAccessSeconds = 60 * 60)
 public class PlayerEnt extends BaseEntity<Long> {
 
     @Id

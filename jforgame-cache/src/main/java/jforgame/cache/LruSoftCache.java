@@ -5,16 +5,15 @@ import com.googlecode.concurrentlinkedhashmap.Weighers;
 
 import java.lang.ref.SoftReference;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * A two-level local cache that combines a bounded LRU hard cache with a soft-reference
  * secondary cache. Entries evicted from the hard cache are retained in the soft cache
  * until they are either promoted back or garbage collected.
  *
- * <p>This implementation supports time-based eviction based on the last access time.
- * If an entry has not been read or written within the configured TTL, it is removed
- * during periodic cleanup triggered by write operations.
+ * <p>Time-based expiration is enforced by {@link CacheExpirationCleaner}, which scans every
+ * named cache on a dedicated background thread. Both idle-time (access based) and
+ * write-time expiration are supported.
  *
  * @param <K> the type of keys maintained by this cache
  * @param <V> the type of mapped values
@@ -27,25 +26,16 @@ class LruSoftCache<K, V> {
     private static final int SOFT_CAPACITY_FACTOR = 2;
 
     /**
-     * Default number of put operations between cleanup runs.
+     * Maximum idle time in milliseconds based on last access time.
+     * A value of zero or less means entries never expire by access time.
      */
-    private static final long DEFAULT_CLEANUP_INTERVAL = 100;
+    private final long expireAfterAccessMillis;
 
     /**
-     * Time-to-live in milliseconds based on last access time.
-     * A value of zero or negative means entries never expire.
+     * Maximum time in milliseconds after a White before an entry expires.
+     * A value of zero or less means entries never expire by write time.
      */
-    private final long ttlMillis;
-
-    /**
-     * How many put operations must occur before the next cleanup is triggered.
-     */
-    private final long cleanupInterval;
-
-    /**
-     * Monotonically increasing counter tracking put operations since the last cleanup.
-     */
-    private final AtomicLong putCounter = new AtomicLong(0);
+    private final long expireAfterWriteMillis;
 
     /**
      * The primary cache with a bounded LRU eviction policy.
@@ -58,28 +48,15 @@ class LruSoftCache<K, V> {
     private final ConcurrentMap<K, SoftReference<CacheEntry<V>>> softCache;
 
     /**
-     * Constructs a new {@code LruSoftCache} with the specified maximum capacity
-     * and time-to-live. Cleanup runs every 100 put operations.
+     * Constructs a new {@code LruSoftCache}.
      *
-     * @param maxSize   the maximum number of entries the hard cache can hold
-     * @param ttlMillis the maximum idle time in milliseconds before an entry is
-     *                  considered expired; zero or negative means no expiration
+     * @param maxSize                  the maximum number of entries the hard cache can hold
+     * @param expireAfterAccessMillis  maximum idle time in milliseconds; zero or less means no expiration
+     * @param expireAfterWriteMillis   maximum time in milliseconds after a write; zero or less means no expiration
      */
-    public LruSoftCache(int maxSize, long ttlMillis) {
-        this(maxSize, ttlMillis, DEFAULT_CLEANUP_INTERVAL);
-    }
-
-    /**
-     * Constructs a new {@code LruSoftCache} with full control over cleanup frequency.
-     *
-     * @param maxSize         the maximum number of entries the hard cache can hold
-     * @param ttlMillis       the maximum idle time in milliseconds before an entry is
-     *                        considered expired; zero or negative means no expiration
-     * @param cleanupInterval the number of put operations between cleanup runs
-     */
-    public LruSoftCache(int maxSize, long ttlMillis, long cleanupInterval) {
-        this.ttlMillis = ttlMillis;
-        this.cleanupInterval = cleanupInterval > 0 ? cleanupInterval : DEFAULT_CLEANUP_INTERVAL;
+    public LruSoftCache(int maxSize, long expireAfterAccessMillis, long expireAfterWriteMillis) {
+        this.expireAfterAccessMillis = expireAfterAccessMillis;
+        this.expireAfterWriteMillis = expireAfterWriteMillis;
 
         this.softCache = new ConcurrentLinkedHashMap.Builder<K, SoftReference<CacheEntry<V>>>()
                 .maximumWeightedCapacity((long) maxSize * SOFT_CAPACITY_FACTOR)
@@ -100,9 +77,6 @@ class LruSoftCache<K, V> {
      * is replaced and returned. The corresponding soft reference is removed so
      * that the hard cache remains the authoritative source.
      *
-     * <p>Expired entries are cleaned up only when the put counter reaches the
-     * configured interval, avoiding the cost of a full traversal on every write.
-     *
      * @param k the key with which the specified value is to be associated
      * @param v the value to be associated with the specified key
      * @return the previous value associated with the key, or {@code null} if there was no mapping
@@ -112,12 +86,8 @@ class LruSoftCache<K, V> {
             return null;
         }
 
-        if (ttlMillis > 0 && putCounter.incrementAndGet() >= cleanupInterval) {
-            putCounter.set(0);
-            cleanUpExpiredEntries();
-        }
-
         CacheEntry<V> newEntry = new CacheEntry<>(v);
+        newEntry.lastWrittenTime = System.currentTimeMillis();
         CacheEntry<V> oldEntry = hardCache.put(k, newEntry);
         softCache.remove(k);
 
@@ -128,9 +98,9 @@ class LruSoftCache<K, V> {
      * Returns the value to which the specified key is mapped, or {@code null}
      * if this cache contains no mapping for the key.
      *
-     * <p>This method does not enforce expiration. If the entry exists in the hard
-     * cache, it is returned regardless of whether it has exceeded the TTL. The last
-     * access time is updated so that actively used entries remain alive.
+     * <p>Expiration is enforced by the background cleaner, so an expired entry may still
+     * be visible until the next scan. The last access time is updated so that actively
+     * used entries remain alive.
      *
      * <p>If the hard cache does not contain the key, the soft cache is consulted.
      * When a live value is found in the soft cache, it is promoted back into the
@@ -145,13 +115,13 @@ class LruSoftCache<K, V> {
             entry.lastAccessTime = System.currentTimeMillis();
             return entry.value;
         }
-
+        // empty or lru evict
         SoftReference<CacheEntry<V>> ref = softCache.get(k);
         if (ref == null) {
             return null;
         }
-
         CacheEntry<V> softEntry = ref.get();
+        // soft ref lost
         if (softEntry == null) {
             softCache.remove(k);
             return null;
@@ -182,23 +152,32 @@ class LruSoftCache<K, V> {
     public void clear() {
         softCache.clear();
         hardCache.clear();
-        putCounter.set(0);
     }
 
     /**
-     * Removes entries from the hard cache whose last access time exceeds the
-     * configured TTL.
+     * Removes expired entries and soft references whose referent has been garbage collected.
      *
-     * <p>This method is invoked periodically during write operations, not on
-     * every put, to amortize the cost of iterating over the entire hard cache.
+     * <p>This method is invoked periodically by {@link CacheExpirationCleaner} on its
+     * background thread.
      */
-    private void cleanUpExpiredEntries() {
+    void cleanUpExpiredEntries() {
         long now = System.currentTimeMillis();
-        hardCache.entrySet().removeIf(entry -> (now - entry.getValue().lastAccessTime) > ttlMillis);
+        hardCache.entrySet().removeIf(entry -> isExpired(entry.getValue(), now));
+        softCache.entrySet().removeIf(entry -> {
+            CacheEntry<V> value = entry.getValue().get();
+            return value == null || isExpired(value, now);
+        });
+    }
+
+    private boolean isExpired(CacheEntry<V> entry, long now) {
+        if (expireAfterAccessMillis > 0 && now - entry.lastAccessTime > expireAfterAccessMillis) {
+            return true;
+        }
+        return expireAfterWriteMillis > 0 && now - entry.lastWrittenTime > expireAfterWriteMillis;
     }
 
     /**
-     * A cache entry that wraps the stored value and tracks the last access time.
+     * A cache entry that wraps the stored value and tracks its access and write time.
      *
      * @param <V> the type of the cached value
      */
@@ -215,13 +194,20 @@ class LruSoftCache<K, V> {
         volatile long lastAccessTime;
 
         /**
+         * The last time this entry was written, in milliseconds since the epoch.
+         */
+        volatile long lastWrittenTime;
+
+        /**
          * Constructs a new cache entry with the given value.
          *
          * @param value the cached value
          */
         CacheEntry(V value) {
             this.value = value;
-            this.lastAccessTime = System.currentTimeMillis();
+            long now = System.currentTimeMillis();
+            this.lastAccessTime = now;
+            this.lastWrittenTime = now;
         }
     }
 }

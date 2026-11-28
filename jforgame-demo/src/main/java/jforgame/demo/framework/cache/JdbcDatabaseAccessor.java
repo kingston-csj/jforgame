@@ -2,6 +2,7 @@ package jforgame.demo.framework.cache;
 
 import jforgame.cache.DatabaseAccessor;
 import jforgame.commons.persist.Entity;
+import jforgame.demo.framework.db.AsyncEntityPersister;
 import jforgame.demo.framework.db.DbUtils;
 import jforgame.orm.core.OrmBridge;
 import jforgame.orm.core.OrmProcessor;
@@ -36,32 +37,12 @@ public final class JdbcDatabaseAccessor implements DatabaseAccessor {
 
     @Override
     public void saveOrUpdate(Entity<?> entity) {
-        BaseEntity<?> baseEntity = requireBaseEntity(entity);
-        baseEntity.beforeSave();
-        try {
-            if (baseEntity.isSoftDeleted()) {
-                DbUtils.executeDelete(baseEntity);
-            } else if (baseEntity.isModified()) {
-                DbUtils.executePreparedUpdate(baseEntity);
-            } else if (baseEntity.isNew()) {
-                DbUtils.executePreparedInsert(baseEntity);
-            } else {
-                return;
-            }
-            baseEntity.afterSave();
-        } catch (SQLException e) {
-            throw new IllegalStateException("Failed to save " + entity.getKey(), e);
-        }
+        AsyncEntityPersister.getInstance().saveToDb(entity);
     }
 
     @Override
     public void remove(Entity<?> entity) {
-        BaseEntity<?> baseEntity = requireBaseEntity(entity);
-        try {
-            DbUtils.executeDelete(baseEntity);
-        } catch (SQLException e) {
-            throw new IllegalStateException("Failed to remove " + entity.getKey(), e);
-        }
+        AsyncEntityPersister.getInstance().deleteFromDb(entity);
     }
 
     private static OrmBridge requireBridge(Class<?> entityClass) {

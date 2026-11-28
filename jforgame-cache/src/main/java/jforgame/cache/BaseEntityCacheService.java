@@ -27,6 +27,8 @@ public class BaseEntityCacheService<E extends Entity>
 
     private final CacheStore cacheStore;
 
+    private final String cacheName;
+
     /**
      * Constructor.
      *
@@ -35,9 +37,21 @@ public class BaseEntityCacheService<E extends Entity>
      * @param cacheStore       the cache store
      */
     public BaseEntityCacheService(Class<E> entityClass, DatabaseAccessor databaseAccessor, CacheStore cacheStore) {
+        this(entityClass, databaseAccessor, cacheStore, entityClass.getSimpleName());
+    }
+
+    /** Creates a service with an explicit cache name instead of overriding getCacheName(). */
+    public BaseEntityCacheService(Class<E> entityClass, DatabaseAccessor databaseAccessor,
+                                  CacheStore cacheStore, String cacheName) {
+        if (cacheName == null || cacheName.trim().isEmpty()) {
+            throw new IllegalArgumentException("cacheName must not be blank");
+        }
         this.entityClass = entityClass;
         this.databaseAccessor = databaseAccessor;
         this.cacheStore = cacheStore;
+        this.cacheName = cacheName;
+        CacheOption options = cacheStore.getDefaultOption().resolve(entityClass.getAnnotation(Cached.class));
+        cacheStore.register(cacheName, options);
         for (int i = 0; i < locks.length; i++) {
             locks[i] = new ReentrantLock();
         }
@@ -45,12 +59,12 @@ public class BaseEntityCacheService<E extends Entity>
 
     /**
      * Gets the cache name for the entity.
-     * Default implementation uses the entity class simple name.
+     * Uses the entity class simple name unless supplied to the constructor.
      *
      * @return the cache name
      */
-    protected String getCacheName() {
-        return entityClass.getSimpleName();
+    protected final String getCacheName() {
+        return cacheName;
     }
 
     /**

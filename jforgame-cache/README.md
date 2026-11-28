@@ -32,7 +32,7 @@ BaseEntityCacheService(
 | `void removeEntity(E entity)` | 先调用 `DatabaseAccessor.remove`，成功后 `CacheStore.evict`。 |
 | `E getOrCreate(Object id, EntityBuilder<E> builder)` | 双检锁读取；不存在时用 `builder` 创建并落库。 |
 | `Class<E> getEntityClass()` | 返回当前服务处理的实体类型。 |
-| `protected String getCacheName()` | 缓存名，默认取实体类 `getSimpleName()`；子类可覆盖。 |
+| `protected String getCacheName()` | 缓存名，默认取实体类 `getSimpleName()`；需要自定义名称时使用四参数构造函数，第四个参数为缓存名。该方法不再允许覆盖。 |
 
 并发行为：
 
@@ -60,6 +60,8 @@ BaseEntityCacheService(
 
 | 方法 | 说明 |
 | --- | --- |
+| `CacheOption getDefaultOption()` | 返回 Store 的全局默认配置。 |
+| `void register(String cacheName, CacheOption options)` | 注册解析后的实体策略；相同配置可重复注册，冲突配置报错。 |
 | `Object get(String cacheName, Object key)` | 读取缓存，未命中返回 `null`。 |
 | `void put(String cacheName, Object key, Object value)` | 写入缓存。 |
 | `void evict(String cacheName, Object key)` | 驱逐缓存。 |
@@ -70,6 +72,58 @@ BaseEntityCacheService(
 
 ```java
 CacheStore cacheStore = new LocalCacheStore();
+```
+
+### CacheOption
+
+不可变配置对象，承载 Store 的全局默认值和解析后的实体策略。单个实体的差异配置使用 `@Cached`：
+
+```java
+CacheOption options = CacheOption.builder()
+        .setMaximumSize(1_024)
+        .setExpireAfterAccessSeconds(3_600)
+        .setExpireAfterWriteSeconds(-1)
+        .setCleanupIntervalSeconds(60)
+        .build();
+CacheStore store = new LruSoftCacheStore(options);
+
+@Cached(maximumSize = 10_000, expireAfterAccessSeconds = 600)
+public class PlayerEnt implements Entity<Long> {
+    // ...
+}
+```
+
+`BaseEntityCacheService` 在构造函数中读取实体类的 `@Cached`，与 `store.getDefaultOption()` 合并后调用 `store.register(...)`。缓存本身仍由 Store 延迟创建；不加注解也会使用全局默认策略进行注册和缓存。
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `initialCapacity` | 512 | 初始容量，0 表示使用默认值。 |
+| `maximumSize` | 1024 | 最大容量，0 表示使用默认值。 |
+| `expireAfterAccessSeconds` | 5 小时 | 空闲过期时间；0 表示使用默认值，负数表示永不过期。 |
+| `expireAfterWriteSeconds` | 5 小时 | 写入过期时间；0 表示使用默认值，负数表示永不过期。 |
+| `cleanupIntervalSeconds` | 60 | 本地缓存后台清理线程的扫描间隔。 |
+
+说明：
+
+- 所有数值参数为 0 时使用默认值；
+- 注解中的 0 表示继承 Store 的全局定制值，负过期时间表示永不过期；容量不能为负；
+- `cleanupIntervalSeconds` 仅为 Store 级配置，不在注解中声明；
+- 同名缓存重复注册相同配置不会重建缓存，配置冲突会抛出异常；未注册直接写入时会固定使用全局默认值，之后不能修改策略；
+- LRU 和 demo 的 Guava Store 支持注解策略。`LocalCacheStore`、`SpringCacheStore` 使用提供方原有策略；传入不同于默认配置的实体策略会抛出 `UnsupportedOperationException`，Spring 的容量和过期时间应在 `CacheManager` 中配置。
+- 自定义 Store 可实现 `getDefaultOption()` 与 `register(...)`，并复用 `CacheOptionRegistry` 保证线程安全注册。
+
+### LruSoftCacheStore
+
+本地有界缓存实现：硬缓存使用 LRU，淘汰的条目进入软引用溢出层，在内存压力下可被 GC 回收。
+
+- 每个缓存名对应一个独立的 `LruSoftCache`，首次写入时读取构造函数注册的实体配置，未注册则使用全局默认值；
+- 依赖 `concurrentlinkedhashmap-lru`（在 `jforgame-cache` 中为 `provided`），使用方需要自行引入；
+- 过期清理由独立守护线程定时执行，扫描间隔由 `cleanupIntervalSeconds` 决定；
+- 实现 `AutoCloseable`，Spring 容器会推断 `close()` 并在销毁时停止清理线程；
+- 仅进程内有效，不提供分布式一致性。
+
+```java
+CacheStore cacheStore = new LruSoftCacheStore(options);
 ```
 
 ### EntityBuilder\<E>

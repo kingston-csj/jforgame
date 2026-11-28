@@ -1,55 +1,28 @@
 package jforgame.cache;
 
-import jforgame.commons.util.TimeUtil;
-
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * A multi-cache store that manages multiple named {@link LruSoftCache} instances.
  *
- * <p>Each cache name maps to an independent LRU + soft-reference cache with the
- * same capacity, TTL and cleanup configuration. Caches are created lazily on the
- * first write.
+ * <p>Each cache name maps to an independent LRU + soft-reference cache. Caches are created
+ * lazily on the first write, using the {@link CacheOption} resolved for that name. This makes
+ * it possible to configure different table-level policies, for example a larger capacity or a
+ * shorter time-to-live for a hot entity type.
  *
- * <p>Expired entries are removed lazily during write operations. For each named cache,
- * a periodic cleanup is triggered only after a configurable number of {@code put}
- * calls (default 100). When triggered, the entire hard cache is scanned and entries
- * whose last access time exceeds the configured TTL are evicted. Reads do not trigger
- * cleanup, so idle entries may remain visible until the next write cycle.
+ * <p>Expired entries are removed by {@link CacheExpirationCleaner}, which scans all named
+ * caches on a dedicated daemon thread. The scan interval is taken from
+ * {@link CacheOption#cleanupIntervalSeconds}; each cache still applies its own expiration
+ * settings, so scanning frequency and time-to-live are independent.
  */
-public final class LruSoftCacheStore implements CacheStore {
+public final class LruSoftCacheStore implements CacheStore, AutoCloseable {
 
     /**
-     * Default maximum number of hard-cache entries for each named cache.
+     * Store defaults and registered entity policies.
      */
-    private static final int DEFAULT_HARD_MAX_SIZE = 1024;
-
-    /**
-     * Default number of put operations between cleanup runs.
-     */
-    private static final long DEFAULT_CLEANUP_INTERVAL = 100;
-
-    /**
-     * Default time-to-live in milliseconds.
-     */
-    private static final long DEFAULT_CLEANUP_TTL = TimeUtil.MILLIS_PER_HOUR;
-
-
-    /**
-     * Maximum number of hard-cache entries for each named cache.
-     */
-    private final int hardMaxSize;
-
-    /**
-     * Time-to-live in milliseconds based on last access time.
-     */
-    private final long ttlMillis;
-
-    /**
-     * Number of put operations between cleanup runs for each named cache.
-     */
-    private final long cleanupInterval;
+    private final CacheOptionRegistry options;
 
     /**
      * Named caches. A cache is created lazily on the first write to that cache name.
@@ -57,40 +30,49 @@ public final class LruSoftCacheStore implements CacheStore {
     private final ConcurrentMap<String, LruSoftCache<Object, Object>> caches = new ConcurrentHashMap<>();
 
     /**
-     * Creates a store where every named cache holds at most
-     * {@value #DEFAULT_HARD_MAX_SIZE} entries in its hard cache and never expires.
+     * Background expiration scanner shared by all named caches.
+     */
+    private final CacheExpirationCleaner cleaner;
+
+    /**
+     * Creates a store using {@link CacheOption#defaultCacheOption()}.
      */
     public LruSoftCacheStore() {
-        this(DEFAULT_HARD_MAX_SIZE, DEFAULT_CLEANUP_TTL, DEFAULT_CLEANUP_INTERVAL);
+        this(CacheOption.defaultCacheOption());
     }
 
     /**
-     * Creates a store with the given hard-cache capacity and no expiration.
+     * Creates a store where every named cache holds at most {@code hardMaxSize} entries
+     * and uses the default expiration settings.
      *
      * @param hardMaxSize the maximum number of hard-cache entries per cache name, must be positive
-     * @throws IllegalArgumentException if {@code hardMaxSize} is not positive
      */
     public LruSoftCacheStore(int hardMaxSize) {
-        this(hardMaxSize, DEFAULT_CLEANUP_TTL, DEFAULT_CLEANUP_INTERVAL);
+        this(CacheOption.builder().setMaximumSize(requirePositive(hardMaxSize)).build());
     }
 
     /**
-     * Creates a store with the given hard-cache capacity, TTL and cleanup interval.
+     * Creates a store configured by the given defaults. Entity overrides are registered
+     * by BaseEntityCacheService before first use.
      *
-     * @param hardMaxSize     the maximum number of hard-cache entries per cache name, must be positive
-     * @param ttlMillis       the maximum idle time in milliseconds before an entry is considered expired;
-     *                        zero or negative means no expiration
-     * @param cleanupInterval the number of put operations between cleanup runs;
-     *                        if not positive, {@value #DEFAULT_CLEANUP_INTERVAL} is used
-     * @throws IllegalArgumentException if {@code hardMaxSize} is not positive
+     * @param options the cache options
      */
-    public LruSoftCacheStore(int hardMaxSize, long ttlMillis, long cleanupInterval) {
-        if (hardMaxSize <= 0) {
-            throw new IllegalArgumentException("Params must be positive");
+    public LruSoftCacheStore(CacheOption options) {
+        if (options == null) {
+            throw new IllegalArgumentException("options must not be null");
         }
-        this.hardMaxSize = hardMaxSize;
-        this.ttlMillis = ttlMillis;
-        this.cleanupInterval = cleanupInterval > 0 ? cleanupInterval : DEFAULT_CLEANUP_INTERVAL;
+        this.options = new CacheOptionRegistry(options);
+        this.cleaner = new CacheExpirationCleaner(caches, options.cleanupIntervalSeconds);
+    }
+
+    @Override
+    public CacheOption getDefaultOption() {
+        return options.getDefaultOption();
+    }
+
+    @Override
+    public void register(String cacheName, CacheOption resolved) {
+        options.register(cacheName, resolved);
     }
 
     /**
@@ -113,9 +95,9 @@ public final class LruSoftCacheStore implements CacheStore {
     /**
      * Stores a value in the named cache, creating the cache on first use.
      *
-     * <p>{@code null} values are ignored and never cached. If the hard cache exceeds its
-     * capacity, the least recently used entry is moved to the soft cache. Expired entries
-     * are cleaned up periodically based on the configured cleanup interval.
+     * <p>{@code null} values are ignored and never cached. The cache is created with the
+     * table-level options resolved for {@code cacheName}. If the hard cache exceeds its
+     * capacity, the least recently used entry is moved to the soft cache.
      *
      * @param cacheName the cache name
      * @param key       the cache key
@@ -126,8 +108,7 @@ public final class LruSoftCacheStore implements CacheStore {
         if (value == null) {
             return;
         }
-        caches.computeIfAbsent(cacheName, name -> new LruSoftCache<>(hardMaxSize, ttlMillis, cleanupInterval))
-                .put(key, value);
+        caches.computeIfAbsent(cacheName, this::createCache).put(key, value);
     }
 
     /**
@@ -142,5 +123,32 @@ public final class LruSoftCacheStore implements CacheStore {
         if (cache != null) {
             cache.remove(key);
         }
+    }
+
+    private LruSoftCache<Object, Object> createCache(String cacheName) {
+        CacheOption cacheOptions = options.forCache(cacheName);
+        return new LruSoftCache<>(cacheOptions.maximumSize,
+                toMillis(cacheOptions.expireAfterAccessSeconds),
+                toMillis(cacheOptions.expireAfterWriteSeconds));
+    }
+
+    private static long toMillis(int seconds) {
+        return seconds > 0 ? TimeUnit.SECONDS.toMillis(seconds) : 0L;
+    }
+
+    private static int requirePositive(int value) {
+        if (value <= 0) {
+            throw new IllegalArgumentException("hardMaxSize must be positive");
+        }
+        return value;
+    }
+
+    /**
+     * Stops the background expiration thread. Once closed, the store keeps serving cached
+     * values but no longer removes expired entries.
+     */
+    @Override
+    public void close() {
+        cleaner.close();
     }
 }
