@@ -65,3 +65,8 @@ jforgame-demo/game_protocol
 *.diff
 *.patch
 *.tmp
+
+# LLM wiki
+raw
+wiki
+index.md
