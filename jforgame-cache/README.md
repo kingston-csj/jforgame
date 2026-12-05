@@ -118,7 +118,7 @@ public class PlayerEnt implements Entity<Long> {
 
 - 每个缓存名对应一个独立的 `LruSoftCache`，首次写入时读取构造函数注册的实体配置，未注册则使用全局默认值；
 - 依赖 `concurrentlinkedhashmap-lru`（在 `jforgame-cache` 中为 `provided`），使用方需要自行引入；
-- 过期清理由独立守护线程定时执行，扫描间隔由 `cleanupIntervalSeconds` 决定；
+- 强引用层命中时刷新访问时间，后台扫描和容量淘汰仍按访问、写入 TTL 判断过期。软引用层可读取存活的值，后台只清理值已被 GC 回收且超过 TTL 的条目。扫描间隔由 `cleanupIntervalSeconds` 决定；
 - 实现 `AutoCloseable`，Spring 容器会推断 `close()` 并在销毁时停止清理线程；
 - 仅进程内有效，不提供分布式一致性。
 

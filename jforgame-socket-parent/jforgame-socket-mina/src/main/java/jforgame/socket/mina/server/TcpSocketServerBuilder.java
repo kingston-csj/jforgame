@@ -72,7 +72,7 @@ public class TcpSocketServerBuilder {
             throw new IllegalArgumentException("messageCodec must not null");
         }
         if (ipPortNodes.isEmpty()) {
-            throw new IllegalArgumentException("ipPortNodes must not null");
+            throw new IllegalArgumentException("ipPortNodes must not be empty");
         }
         socketServer.nodesConfig = ipPortNodes;
         socketServer.messageFactory = messageFactory;

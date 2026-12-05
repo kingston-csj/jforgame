@@ -3,10 +3,14 @@ package jforgame.cache;
 import jforgame.commons.persist.Entity;
 import org.junit.Test;
 
+import java.lang.ref.SoftReference;
+import java.lang.reflect.Field;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.*;
 
@@ -96,23 +100,44 @@ public class EntityCacheOptionTest {
     }
 
     @Test
-    public void registeredExpirationIsAppliedByLruStore() throws Exception {
-        CacheOption defaults = CacheOption.builder().setExpireAfterAccessSeconds(-1)
+    public void registeredExpirationCleansCollectedSoftEntries() throws Exception {
+        CacheOption defaults = CacheOption.builder().setMaximumSize(1).setExpireAfterAccessSeconds(-1)
                 .setExpireAfterWriteSeconds(-1).setCleanupIntervalSeconds(1).build();
         try (LruSoftCacheStore store = new LruSoftCacheStore(defaults)) {
             BaseEntityCacheService<ExpiringEntity> service =
                     new BaseEntityCacheService<>(ExpiringEntity.class, DATABASE, store);
-            service.putEntity(new ExpiringEntity());
+            ExpiringEntity entity = service.putEntity(new ExpiringEntity());
+            store.put(service.getCacheName(), 2L, "hot");
             store.put("unannotated", 1L, "retained");
-            assertNotNull(service.getEntity(1L));
-            // LRU expiration is enforced by a background scan, rather than on reads.
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (service.getEntity(1L) != null && System.nanoTime() < deadline) {
+            store.put("unannotated", 2L, "hot");
+
+            Field cachesField = LruSoftCacheStore.class.getDeclaredField("caches");
+            cachesField.setAccessible(true);
+            Map<?, ?> caches = (Map<?, ?>) cachesField.get(store);
+            LruSoftCache<?, ?> expiringCache = (LruSoftCache<?, ?>) caches.get(service.getCacheName());
+            LruSoftCache<?, ?> defaultCache = (LruSoftCache<?, ?>) caches.get("unannotated");
+            Map<?, ?> expiringEntries = softEntries(expiringCache);
+            Map<?, ?> defaultEntries = softEntries(defaultCache);
+
+            // Clear the references explicitly so the test does not depend on GC timing.
+            assertSame(entity, ((SoftReference<?>) expiringEntries.get(1L)).get());
+            ((SoftReference<?>) expiringEntries.get(1L)).clear();
+            ((SoftReference<?>) defaultEntries.get(1L)).clear();
+
+            // Inspect the maps directly because a cache read would lazily remove the entry.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (expiringEntries.containsKey(1L) && System.nanoTime() < deadline) {
                 Thread.sleep(50);
             }
-            assertNull(service.getEntity(1L));
-            assertEquals("retained", store.get("unannotated", 1L));
+            assertFalse(expiringEntries.containsKey(1L));
+            assertTrue(defaultEntries.containsKey(1L));
         }
+    }
+
+    private static Map<?, ?> softEntries(LruSoftCache<?, ?> cache) throws Exception {
+        Field softMapField = LruSoftCache.class.getDeclaredField("softMap");
+        softMapField.setAccessible(true);
+        return (Map<?, ?>) softMapField.get(cache);
     }
 
     @Test

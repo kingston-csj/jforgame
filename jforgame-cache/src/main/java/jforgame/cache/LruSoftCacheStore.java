@@ -78,13 +78,13 @@ public final class LruSoftCacheStore implements CacheStore, AutoCloseable {
     /**
      * Returns the value associated with the given key.
      *
-     * <p>The hard cache is consulted first. If the key was previously evicted, the soft
-     * cache is checked and a still-live value is promoted back into the hard cache.
+     * <p>A hard-cache hit refreshes the last access time. On a hard-cache miss, the soft
+     * cache is checked. A still-live soft value is promoted if its write TTL permits it.
      *
      * @param cacheName the cache name
      * @param key       the cache key
      * @return the cached value, or {@code null} if the cache does not exist or the entry
-     * is absent / has been garbage collected
+     * is absent or has been garbage collected
      */
     @Override
     public Object get(String cacheName, Object key) {
@@ -144,8 +144,7 @@ public final class LruSoftCacheStore implements CacheStore, AutoCloseable {
     }
 
     /**
-     * Stops the background expiration thread. Once closed, the store keeps serving cached
-     * values but no longer removes expired entries.
+     * Stops background expiration scans. Cache reads and capacity eviction remain available.
      */
     @Override
     public void close() {
