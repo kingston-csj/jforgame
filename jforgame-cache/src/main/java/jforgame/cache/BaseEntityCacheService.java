@@ -1,6 +1,6 @@
 package jforgame.cache;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

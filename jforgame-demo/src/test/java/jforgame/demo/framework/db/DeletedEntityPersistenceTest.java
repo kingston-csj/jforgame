@@ -1,11 +1,12 @@
 package jforgame.demo.framework.db;
 
 import jforgame.demo.framework.cache.JdbcDatabaseAccessor;
-import jforgame.commons.persist.container.PersistContainer;
-import jforgame.commons.persist.container.QueueContainer;
+import jforgame.persist.container.PersistContainer;
+import jforgame.persist.container.QueueContainer;
 import jforgame.orm.core.OrmTemplate;
 import jforgame.orm.entity.BaseEntity;
 import jforgame.orm.entity.StatefulEntity;
+import jforgame.persist.strategy.PersistOperation;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -108,7 +109,7 @@ public class DeletedEntityPersistenceTest {
     }
 
     private static void persist(OrmDbStrategy strategy, BaseEntity<?> entity) throws Exception {
-        jforgame.commons.persist.strategy.PersistOperation operation = strategy.beforeSave(entity);
+        PersistOperation operation = strategy.beforeSave(entity);
         strategy.doSave(entity, operation);
         strategy.afterSave(entity, operation, false);
     }

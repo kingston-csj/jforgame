@@ -1,7 +1,7 @@
-package jforgame.commons.persist.strategy;
+package jforgame.persist.strategy;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.container.PersistContainerGroup;
+import jforgame.persist.Entity;
+import jforgame.persist.container.PersistContainerGroup;
 
 /**
  * Sharding strategy for persist container group

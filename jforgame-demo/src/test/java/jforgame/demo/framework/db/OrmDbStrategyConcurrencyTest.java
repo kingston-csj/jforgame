@@ -1,7 +1,7 @@
 package jforgame.demo.framework.db;
 
-import jforgame.commons.persist.container.DelayContainer;
-import jforgame.commons.persist.container.QueueContainer;
+import jforgame.persist.container.DelayContainer;
+import jforgame.persist.container.QueueContainer;
 import jforgame.orm.core.DbStatus;
 import jforgame.orm.core.OrmTemplate;
 import jforgame.orm.entity.BaseEntity;

@@ -1,4 +1,4 @@
-package jforgame.commons.persist;
+package jforgame.persist;
 
 /**
  * Data persistence service

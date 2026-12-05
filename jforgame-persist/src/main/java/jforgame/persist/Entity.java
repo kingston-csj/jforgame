@@ -1,4 +1,4 @@
-package jforgame.commons.persist;
+package jforgame.persist;
 
 import java.io.Serializable;
 

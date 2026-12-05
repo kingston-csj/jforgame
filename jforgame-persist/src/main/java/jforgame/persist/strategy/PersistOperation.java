@@ -1,4 +1,4 @@
-package jforgame.commons.persist.strategy;
+package jforgame.persist.strategy;
 
 /**
  * Operation captured at submission, independently of the mutable entity.

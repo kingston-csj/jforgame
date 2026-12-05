@@ -1,6 +1,6 @@
 package jforgame.cache;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import org.junit.Test;
 
 import java.lang.ref.SoftReference;

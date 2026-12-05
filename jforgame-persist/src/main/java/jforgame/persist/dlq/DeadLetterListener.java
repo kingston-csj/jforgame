@@ -1,4 +1,4 @@
-package jforgame.commons.persist.dlq;
+package jforgame.persist.dlq;
 
 /**
  * Listener for dead letter events

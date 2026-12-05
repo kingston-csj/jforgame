@@ -1,6 +1,6 @@
-package jforgame.commons.persist.dlq;
+package jforgame.persist.dlq;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Dead letter entry, stores entity and failure metadata

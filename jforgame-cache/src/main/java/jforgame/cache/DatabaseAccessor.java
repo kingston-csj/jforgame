@@ -1,6 +1,6 @@
 package jforgame.cache;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Database accessor interface that abstracts database operations.

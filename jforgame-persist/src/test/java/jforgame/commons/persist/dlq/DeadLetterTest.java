@@ -1,6 +1,7 @@
 package jforgame.commons.persist.dlq;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
+import jforgame.persist.dlq.DeadLetter;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

@@ -1,6 +1,6 @@
 package jforgame.orm.entity;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import jforgame.orm.core.DbStatus;
 
 import java.io.Serializable;

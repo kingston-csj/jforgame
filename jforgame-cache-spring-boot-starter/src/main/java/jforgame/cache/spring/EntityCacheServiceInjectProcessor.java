@@ -2,7 +2,7 @@ package jforgame.cache.spring;
 
 import jforgame.cache.BaseEntityCacheService;
 import jforgame.cache.EntityCacheServiceFactory;
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.ObjectProvider;

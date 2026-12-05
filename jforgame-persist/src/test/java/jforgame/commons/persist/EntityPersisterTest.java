@@ -1,5 +1,7 @@
 package jforgame.commons.persist;
 
+import jforgame.persist.Entity;
+import jforgame.persist.EntityPersister;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

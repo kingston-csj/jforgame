@@ -1,6 +1,6 @@
 package jforgame.cache;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

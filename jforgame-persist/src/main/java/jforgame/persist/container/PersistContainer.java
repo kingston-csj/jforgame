@@ -1,7 +1,7 @@
-package jforgame.commons.persist.container;
+package jforgame.persist.container;
 
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Persistence container

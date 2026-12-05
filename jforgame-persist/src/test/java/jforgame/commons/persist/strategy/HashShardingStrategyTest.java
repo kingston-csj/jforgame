@@ -1,6 +1,7 @@
 package jforgame.commons.persist.strategy;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
+import jforgame.persist.strategy.HashShardingStrategy;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

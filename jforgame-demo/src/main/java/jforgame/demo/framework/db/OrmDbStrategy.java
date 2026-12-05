@@ -1,8 +1,8 @@
 package jforgame.demo.framework.db;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.strategy.PersistOperation;
+import jforgame.persist.Entity;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.strategy.PersistOperation;
 import jforgame.orm.core.DbStatus;
 import jforgame.orm.entity.BaseEntity;
 

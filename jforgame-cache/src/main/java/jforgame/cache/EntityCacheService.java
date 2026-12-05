@@ -1,7 +1,7 @@
 package jforgame.cache;
 
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Interface for entity cache services.

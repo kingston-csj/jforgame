@@ -1,8 +1,8 @@
-package jforgame.commons.persist.container;
+package jforgame.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.dlq.DeadLetterQueue;
-import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.persist.Entity;
+import jforgame.persist.dlq.DeadLetterQueue;
+import jforgame.persist.strategy.SavingStrategy;
 
 /** Immediate asynchronous persistence, serialized by entity key. */
 public class QueueContainer extends BasePersistContainer {

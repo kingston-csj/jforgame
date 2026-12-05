@@ -1,6 +1,6 @@
 package jforgame.cache;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Factory interface for creating entity cache service instances.

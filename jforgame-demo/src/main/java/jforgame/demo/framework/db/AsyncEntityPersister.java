@@ -1,10 +1,10 @@
 package jforgame.demo.framework.db;
 
-import jforgame.commons.persist.EntityPersister;
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.container.PersistContainer;
-import jforgame.commons.persist.container.QueueContainer;
-import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.persist.EntityPersister;
+import jforgame.persist.Entity;
+import jforgame.persist.container.PersistContainer;
+import jforgame.persist.container.QueueContainer;
+import jforgame.persist.strategy.SavingStrategy;
 import jforgame.demo.game.database.user.PlayerEnt;
 import jforgame.demo.game.logger.LoggerUtils;
 import jforgame.orm.entity.BaseEntity;

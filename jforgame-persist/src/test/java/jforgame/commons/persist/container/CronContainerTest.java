@@ -1,8 +1,9 @@
 package jforgame.commons.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.strategy.PersistOperation;
+import jforgame.persist.Entity;
+import jforgame.persist.container.CronContainer;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.strategy.PersistOperation;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;

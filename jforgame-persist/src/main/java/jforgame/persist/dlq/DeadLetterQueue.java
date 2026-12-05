@@ -1,8 +1,8 @@
-package jforgame.commons.persist.dlq;
+package jforgame.persist.dlq;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.strategy.PersistOperation;
+import jforgame.persist.Entity;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.strategy.PersistOperation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

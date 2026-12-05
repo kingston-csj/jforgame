@@ -1,8 +1,8 @@
-package jforgame.commons.persist.container;
+package jforgame.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.dlq.DeadLetterQueue;
+import jforgame.persist.Entity;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.dlq.DeadLetterQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

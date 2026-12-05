@@ -68,7 +68,7 @@ public class UserService {
 当类路径存在 JPA 与 Hibernate，且容器中存在唯一的 `EntityManagerFactory` 时，starter 自动注册 `JpaDatabaseAccessor`。实体需要满足：
 
 - 使用 JPA 注解（`@Entity`、`@Id` 等）；
-- 实现 `jforgame.commons.persist.Entity`；
+- 实现 `jforgame.persist.Entity`；
 - 主键类型正确实现 `equals` / `hashCode`。
 
 行为与限制：

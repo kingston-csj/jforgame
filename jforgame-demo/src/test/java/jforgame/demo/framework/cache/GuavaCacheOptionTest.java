@@ -4,7 +4,7 @@ import jforgame.cache.BaseEntityCacheService;
 import jforgame.cache.CacheOption;
 import jforgame.cache.Cached;
 import jforgame.cache.DatabaseAccessor;
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

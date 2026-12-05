@@ -1,12 +1,12 @@
 # jforgame-cache
 
-Entity cache API. Provides a unified read/write entrypoint of "cache + persistence" for entities that implement `jforgame.commons.persist.Entity`. The core module does not bind to any container or ORM.
+Entity cache API. Provides a unified read/write entrypoint of "cache + persistence" for entities that implement `jforgame.persist.Entity`. The core module does not bind to any container or ORM.
 
 ## Core API
 
 ### EntityCacheService\<E>
 
-Top-level interface for entity cache services. `E` must be an implementation of `jforgame.commons.persist.Entity`.
+Top-level interface for entity cache services. `E` must be an implementation of `jforgame.persist.Entity`.
 
 | Method | Description |
 | --- | --- |

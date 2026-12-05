@@ -1,11 +1,12 @@
 package jforgame.commons.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.dlq.DeadLetter;
-import jforgame.commons.persist.dlq.DeadLetterListener;
-import jforgame.commons.persist.dlq.DeadLetterQueue;
-import jforgame.commons.persist.strategy.PersistOperation;
-import jforgame.commons.persist.strategy.SavingStrategy;
+import jforgame.persist.Entity;
+import jforgame.persist.container.PersistCoordinator;
+import jforgame.persist.dlq.DeadLetter;
+import jforgame.persist.dlq.DeadLetterListener;
+import jforgame.persist.dlq.DeadLetterQueue;
+import jforgame.persist.strategy.PersistOperation;
+import jforgame.persist.strategy.SavingStrategy;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -15,7 +16,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static jforgame.commons.persist.strategy.PersistOperation.*;
+import static jforgame.persist.strategy.PersistOperation.*;
 import static org.junit.Assert.*;
 
 /** Controlled interleavings, with no sleeps or dependence on scheduler timing. */

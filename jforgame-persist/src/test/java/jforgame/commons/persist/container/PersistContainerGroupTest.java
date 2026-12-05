@@ -1,10 +1,12 @@
 package jforgame.commons.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.HashShardingStrategy;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.strategy.PersistOperation;
-import jforgame.commons.persist.strategy.ShardingStrategy;
+import jforgame.persist.Entity;
+import jforgame.persist.container.PersistContainer;
+import jforgame.persist.container.PersistContainerGroup;
+import jforgame.persist.container.QueueContainer;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.strategy.PersistOperation;
+import jforgame.persist.strategy.ShardingStrategy;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;

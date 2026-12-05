@@ -1,6 +1,6 @@
-package jforgame.commons.persist.strategy;
+package jforgame.persist.strategy;
 
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 
 /**
  * Default hash-based sharding strategy

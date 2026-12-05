@@ -1,8 +1,8 @@
-package jforgame.commons.persist.container;
+package jforgame.persist.container;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.HashShardingStrategy;
-import jforgame.commons.persist.strategy.ShardingStrategy;
+import jforgame.persist.Entity;
+import jforgame.persist.strategy.HashShardingStrategy;
+import jforgame.persist.strategy.ShardingStrategy;
 
 import java.util.Arrays;
 

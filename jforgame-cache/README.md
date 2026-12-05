@@ -1,12 +1,12 @@
 # jforgame-cache
 
-实体缓存 API。为实现了 `jforgame.commons.persist.Entity` 的实体提供「缓存 + 持久化」的统一读写入口，核心模块不绑定任何容器或 ORM。
+实体缓存 API。为实现了 `jforgame.persist.Entity` 的实体提供「缓存 + 持久化」的统一读写入口，核心模块不绑定任何容器或 ORM。
 
 ## 核心 API
 
 ### EntityCacheService\<E>
 
-实体缓存服务的顶层接口，`E` 必须是 `jforgame.commons.persist.Entity` 的实现。
+实体缓存服务的顶层接口，`E` 必须是 `jforgame.persist.Entity` 的实现。
 
 | 方法 | 说明 |
 | --- | --- |

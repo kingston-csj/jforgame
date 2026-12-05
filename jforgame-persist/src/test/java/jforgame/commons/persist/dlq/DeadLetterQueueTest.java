@@ -1,8 +1,11 @@
 package jforgame.commons.persist.dlq;
 
-import jforgame.commons.persist.Entity;
-import jforgame.commons.persist.strategy.SavingStrategy;
-import jforgame.commons.persist.strategy.PersistOperation;
+import jforgame.persist.Entity;
+import jforgame.persist.dlq.DeadLetter;
+import jforgame.persist.dlq.DeadLetterListener;
+import jforgame.persist.dlq.DeadLetterQueue;
+import jforgame.persist.strategy.SavingStrategy;
+import jforgame.persist.strategy.PersistOperation;
 import org.junit.Before;
 import org.junit.Test;
 

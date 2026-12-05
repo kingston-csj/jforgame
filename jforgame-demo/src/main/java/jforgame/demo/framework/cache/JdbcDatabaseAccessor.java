@@ -1,7 +1,7 @@
 package jforgame.demo.framework.cache;
 
 import jforgame.cache.DatabaseAccessor;
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import jforgame.demo.framework.db.AsyncEntityPersister;
 import jforgame.demo.framework.db.DbUtils;
 import jforgame.orm.core.OrmBridge;

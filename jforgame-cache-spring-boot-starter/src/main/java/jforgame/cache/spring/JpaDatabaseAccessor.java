@@ -1,7 +1,7 @@
 package jforgame.cache.spring;
 
 import jforgame.cache.DatabaseAccessor;
-import jforgame.commons.persist.Entity;
+import jforgame.persist.Entity;
 import org.hibernate.Session;
 
 import javax.persistence.EntityManager;

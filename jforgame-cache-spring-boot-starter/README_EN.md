@@ -68,7 +68,7 @@ public class UserService {
 When JPA + Hibernate are on the classpath and a unique `EntityManagerFactory` exists in the container, the starter auto-registers `JpaDatabaseAccessor`. Entities must:
 
 - Use JPA annotations (`@Entity`, `@Id`, etc.);
-- Implement `jforgame.commons.persist.Entity`;
+- Implement `jforgame.persist.Entity`;
 - Have a primary key type with a correct `equals` / `hashCode`.
 
 Behavior and limitations:
