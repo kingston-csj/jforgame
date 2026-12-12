@@ -481,7 +481,6 @@
 ### jforgame-persist
     从commons升级为独立模块
     采用分离状态与操作方式，解决持久化状态不一致问题
-    去掉commons包名
 
 ### jforgame-socket-mina
     DefaultClientSocketIoHandler更名为CallbackHandler
@@ -507,11 +506,6 @@
 
 ### jforgame-socket-threadmodel
     从jforgame-socket-core模块拆分，用于聚合socket与线程模型
-
-[//]: # (### jforgame-cache)
-
-[//]: # (    使用CacheOptions以支持不同表有不同的缓存策略)
-
 
 
 ## V6.0.0 api变动！！ TODO 
