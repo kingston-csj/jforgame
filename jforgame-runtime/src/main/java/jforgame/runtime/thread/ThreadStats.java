@@ -70,22 +70,15 @@ public  final class ThreadStats {
         ThreadInfo[] threadInfos = threadMXBean.getThreadInfo(tids.stream().mapToLong(Long::longValue).toArray(), lockedMonitors, lockedMonitors);
         //threadInfo with cpuUsage
         List<BusyThreadInfo> busyThreadInfos = new ArrayList<>(topNThreads.size());
+        // getThreadInfo 按 tids 顺序返回，已退出的线程也会保留 null 占位。
+        int infoIndex = 0;
         for (ThreadVo thread : topNThreads) {
-            ThreadInfo threadInfo = findThreadInfoById(threadInfos, thread.getId());
+            ThreadInfo threadInfo = thread.getId() > 0 ? threadInfos[infoIndex++] : null;
             BusyThreadInfo busyThread = new BusyThreadInfo(thread, threadInfo);
             busyThreadInfos.add(busyThread);
         }
 
         return busyThreadInfos;
-    }
-
-    private static ThreadInfo findThreadInfoById(ThreadInfo[] threadInfos, long id) {
-        for (ThreadInfo threadInfo : threadInfos) {
-            if (threadInfo != null && threadInfo.getThreadId() == id) {
-                return threadInfo;
-            }
-        }
-        return null;
     }
 
     /**
