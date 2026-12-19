@@ -3,6 +3,7 @@ package jforgame.cache;
 import jforgame.persist.Entity;
 import org.junit.Test;
 
+import java.io.Serializable;
 import java.lang.ref.SoftReference;
 import java.lang.reflect.Field;
 import java.util.Map;
@@ -37,7 +38,7 @@ public class EntityCacheOptionTest {
     }
 
     private static final DatabaseAccessor DATABASE = new DatabaseAccessor() {
-        public <E> E load(Class<E> type, Object id) { return null; }
+        public <E> E load(Class<E> type, Serializable id) { return null; }
         public void saveOrUpdate(Entity<?> entity) { }
         public void remove(Entity<?> entity) { }
     };

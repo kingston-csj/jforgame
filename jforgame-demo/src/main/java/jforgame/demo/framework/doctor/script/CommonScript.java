@@ -5,6 +5,7 @@ import jforgame.demo.game.GameContext;
 import jforgame.demo.game.database.user.PlayerEnt;
 import jforgame.demo.game.player.PlayerManager;
 
+import java.io.Serializable;
 import java.lang.reflect.Field;
 
 /**
@@ -28,7 +29,7 @@ public class CommonScript {
 
 			// replace public method, in order to fix bug in product environment
 			@Override
-			public PlayerEnt getEntity(Object playerId) {
+			public PlayerEnt getEntity(Serializable playerId) {
 				sayHello();
 				PlayerEnt newPlayer = new PlayerEnt();
 				newPlayer.setId((Long) playerId);

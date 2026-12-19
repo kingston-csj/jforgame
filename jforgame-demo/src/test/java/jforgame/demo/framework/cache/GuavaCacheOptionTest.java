@@ -9,6 +9,8 @@ import org.junit.Test;
 
 import static org.junit.Assert.*;
 
+import java.io.Serializable;
+
 public class GuavaCacheOptionTest {
     @Cached(maximumSize = 1)
     private static class SmallEntity implements Entity<Long> {
@@ -21,7 +23,7 @@ public class GuavaCacheOptionTest {
     public void annotationControlsCapacityAndRegistrationDoesNotReplaceCache() {
         GuavaCacheStore store = new GuavaCacheStore(CacheOption.builder().setMaximumSize(10).build());
         DatabaseAccessor database = new DatabaseAccessor() {
-            public <E> E load(Class<E> type, Object id) { return null; }
+            public <E> E load(Class<E> type, Serializable id) { return null; }
             public void saveOrUpdate(Entity<?> entity) { }
             public void remove(Entity<?> entity) { }
         };

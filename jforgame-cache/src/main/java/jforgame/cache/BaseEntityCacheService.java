@@ -4,6 +4,7 @@ import jforgame.persist.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.Serializable;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -69,14 +70,14 @@ public class BaseEntityCacheService<E extends Entity>
 
     /**
      * Gets an entity by ID from cache or database.
-     * If not in cache, loads from database using {@link DatabaseAccessor}#load(Class, Object).
+     * If not in cache, loads from database using {@link DatabaseAccessor#load(Class, Serializable)}.
      *
      * @param id the entity ID
      * @return the entity, or null if not found
      */
     @Override
     @SuppressWarnings("unchecked")
-    public E getEntity(Object id) {
+    public E getEntity(Serializable id) {
         Object cached = cacheStore.get(getCacheName(), id);
         if (cached != null) {
             return (E) cached;
@@ -126,7 +127,7 @@ public class BaseEntityCacheService<E extends Entity>
      * @param builder the entity builder
      * @return the existing or newly created entity
      */
-    public E getOrCreate(Object id, EntityBuilder<E> builder) {
+    public E getOrCreate(Serializable id, EntityBuilder<E> builder) {
         E entity = getEntity(id);
         if (entity != null) {
             return entity;

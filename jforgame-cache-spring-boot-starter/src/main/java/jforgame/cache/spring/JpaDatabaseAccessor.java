@@ -8,6 +8,8 @@ import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.persistence.EntityTransaction;
 
+import java.io.Serializable;
+
 /**
  * Default {@link DatabaseAccessor} implementation backed by JPA / Hibernate.
  *
@@ -34,7 +36,7 @@ public final class JpaDatabaseAccessor implements DatabaseAccessor {
     }
 
     @Override
-    public <E> E load(Class<E> entityClass, Object id) {
+    public <E> E load(Class<E> entityClass, Serializable id) {
         EntityManager entityManager = entityManagerFactory.createEntityManager();
         try {
             return entityManager.find(entityClass, id);

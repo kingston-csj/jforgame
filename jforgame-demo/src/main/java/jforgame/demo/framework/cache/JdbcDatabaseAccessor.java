@@ -8,6 +8,7 @@ import jforgame.orm.core.OrmBridge;
 import jforgame.orm.core.OrmProcessor;
 import jforgame.orm.entity.BaseEntity;
 
+import java.io.Serializable;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -18,7 +19,7 @@ import java.util.List;
 public final class JdbcDatabaseAccessor implements DatabaseAccessor {
 
     @Override
-    public <E> E load(Class<E> entityClass, Object id) {
+    public <E> E load(Class<E> entityClass, Serializable id) {
         OrmBridge bridge = requireBridge(entityClass);
         List<String> primaryKeys = bridge.getPrimaryKeyProperties();
         if (primaryKeys.size() != 1) {

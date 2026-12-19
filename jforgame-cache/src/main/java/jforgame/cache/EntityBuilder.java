@@ -2,7 +2,7 @@ package jforgame.cache;
 
 /**
  * Functional interface for building entity instances.
- * Used in {@link BaseEntityCacheService#getOrCreate(Object, EntityBuilder)} to create new entities.
+ * Used in {@link BaseEntityCacheService#getOrCreate(java.io.Serializable, EntityBuilder)} to create new entities.
  *
  * @param <E> the entity type
  */

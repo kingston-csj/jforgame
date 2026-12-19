@@ -3,6 +3,8 @@ package jforgame.cache;
 import com.googlecode.concurrentlinkedhashmap.ConcurrentLinkedHashMap;
 import com.googlecode.concurrentlinkedhashmap.Weighers;
 
+import java.lang.ref.Reference;
+import java.lang.ref.ReferenceQueue;
 import java.lang.ref.SoftReference;
 import java.util.Map;
 import java.util.concurrent.ConcurrentMap;
@@ -22,6 +24,7 @@ class LruSoftCache<K, V> {
     private final ConcurrentLinkedHashMap<K, HardEntry<V>> hardCache;
     /** 二级：软引用下沉池 */
     private final ConcurrentMap<K, SoftEntry<V>> softMap;
+    private final ReferenceQueue<V> collected = new ReferenceQueue<>();
 
     public LruSoftCache(int hardMaxSize, long expireAfterAccessMillis, long expireAfterWriteMillis) {
         this(hardMaxSize, expireAfterAccessMillis, expireAfterWriteMillis, System::currentTimeMillis);
@@ -102,7 +105,9 @@ class LruSoftCache<K, V> {
                 HardEntry<V> entry = oldest.getValue();
                 if (hardCache.remove(oldest.getKey(), entry)) {
                     if (!expireHard(entry.meta, now)) {
-                        softMap.put(oldest.getKey(), new SoftEntry<>(entry.value, entry.meta));
+                        // 即使关闭定时扫描，持续下沉也不会让回收队列无限积压。
+                        markCollected(collected.poll());
+                        softMap.put(oldest.getKey(), new SoftEntry<>(entry.value, entry.meta, collected));
                     }
                     return;
                 }
@@ -141,6 +146,7 @@ class LruSoftCache<K, V> {
 
     public synchronized void clear() {
         softMap.clear();
+        drainCollected();
         hardCache.clear();
     }
 
@@ -152,7 +158,7 @@ class LruSoftCache<K, V> {
         long now = clock.getAsLong();
         for (Map.Entry<K, HardEntry<V>> entry : hardCache.entrySet()) {
             HardEntry<V> hard = entry.getValue();
-            if (isHardWriteExpired(hard.meta, now) || hard.meta.isAccessExpired(now, expireAfterAccessMillis)) {
+            if (isExpired(hard.meta, now)) {
                 synchronized (this) {
                     if (hardCache.getQuietly(entry.getKey()) == hard && expireHard(hard.meta, now)) {
                         hardCache.remove(entry.getKey());
@@ -160,17 +166,32 @@ class LruSoftCache<K, V> {
                 }
             }
         }
+        // 扫描时不调用 SoftReference.get()，避免刷新存活对象的 JVM 访问时间戳。
+        drainCollected();
         for (Map.Entry<K, SoftEntry<V>> entry : softMap.entrySet()) {
             SoftEntry<V> soft = entry.getValue();
-            if (soft.get() == null && isSoftExpired(soft.meta, now)) {
+            if (soft.cleared && isExpired(soft.meta, now)) {
                 softMap.remove(entry.getKey(), soft);
             }
         }
     }
 
-    private boolean isSoftExpired(Meta meta, long now) {
-        return (expireAfterAccessMillis > 0 && now - meta.lastAccess > expireAfterAccessMillis)
-                || (expireAfterWriteMillis > 0 && now - meta.lastWrite > expireAfterWriteMillis);
+    private boolean isExpired(Meta meta, long now) {
+        return isHardWriteExpired(meta, now) || meta.isAccessExpired(now, expireAfterAccessMillis);
+    }
+
+    private void drainCollected() {
+        Reference<? extends V> ref;
+        while ((ref = collected.poll()) != null) {
+            markCollected(ref);
+        }
+    }
+
+    private void markCollected(Reference<? extends V> ref) {
+        if (ref != null) {
+            // 回收可能早于 TTL，标记在原引用上，避免误删同 key 的新值。
+            ((SoftEntry<?>) ref).cleared = true;
+        }
     }
 
     private static class HardEntry<V> {
@@ -185,10 +206,18 @@ class LruSoftCache<K, V> {
 
     private static class SoftEntry<V> extends SoftReference<V> {
         final Meta meta;
+        volatile boolean cleared;
 
-        SoftEntry(V value, Meta meta) {
-            super(value);
+        SoftEntry(V value, Meta meta, ReferenceQueue<V> queue) {
+            super(value, queue);
             this.meta = meta;
+        }
+
+        @Override
+        public void clear() {
+            // 显式 clear() 不会自动入队。
+            super.clear();
+            cleared = true;
         }
     }
 

@@ -10,7 +10,7 @@
 
 | 方法 | 说明 |
 | --- | --- |
-| `E getEntity(Object id)` | 按主键读取实体。缓存未命中时回源数据库并写回缓存；不存在返回 `null`（`null` 不进入缓存）。 |
+| `E getEntity(Serializable id)` | 按主键读取实体。缓存未命中时回源数据库并写回缓存；不存在返回 `null`（`null` 不进入缓存）。 |
 | `E putEntity(E entity)` | 保存实体到数据库并写入缓存，返回实体本身。 |
 | `void removeEntity(E entity)` | 从数据库删除实体并驱逐缓存。默认实现抛出 `UnsupportedOperationException`，由具体实现覆盖。 |
 
@@ -27,10 +27,10 @@ BaseEntityCacheService(
 
 | 成员 | 说明 |
 | --- | --- |
-| `E getEntity(Object id)` | 先查 `CacheStore`，未命中调用 `DatabaseAccessor.load`，命中结果写回缓存。 |
+| `E getEntity(Serializable id)` | 先查 `CacheStore`，未命中调用 `DatabaseAccessor.load`，命中结果写回缓存。 |
 | `E putEntity(E entity)` | 先调用 `DatabaseAccessor.saveOrUpdate`，成功后 `CacheStore.put`。 |
 | `void removeEntity(E entity)` | 先调用 `DatabaseAccessor.remove`，成功后 `CacheStore.evict`。 |
-| `E getOrCreate(Object id, EntityBuilder<E> builder)` | 双检锁读取；不存在时用 `builder` 创建并落库。 |
+| `E getOrCreate(Serializable id, EntityBuilder<E> builder)` | 双检锁读取；不存在时用 `builder` 创建并落库。 |
 | `Class<E> getEntityClass()` | 返回当前服务处理的实体类型。 |
 | `protected String getCacheName()` | 缓存名，默认取实体类 `getSimpleName()`；需要自定义名称时使用四参数构造函数，第四个参数为缓存名。该方法不再允许覆盖。 |
 
@@ -45,7 +45,7 @@ BaseEntityCacheService(
 
 | 方法 | 说明 |
 | --- | --- |
-| `<E> E load(Class<E> entityClass, Object id)` | 按主键加载实体，不存在返回 `null`。 |
+| `<E> E load(Class<E> entityClass, Serializable id)` | 按主键加载实体，不存在返回 `null`。 |
 | `void saveOrUpdate(Entity<?> entity)` | 保存实体；已存在则更新，否则插入。 |
 | `void remove(Entity<?> entity)` | 删除实体。 |
 

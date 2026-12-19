@@ -2,6 +2,8 @@ package jforgame.cache;
 
 import jforgame.persist.Entity;
 
+import java.io.Serializable;
+
 /**
  * Database accessor interface that abstracts database operations.
  * Implemented by the business layer to provide database access for the framework layer.
@@ -16,7 +18,7 @@ public interface DatabaseAccessor {
      * @param <E>         the entity type
      * @return the entity, or null if not found
      */
-    <E> E load(Class<E> entityClass, Object id);
+    <E> E load(Class<E> entityClass, Serializable id);
 
     /**
      * Saves an entity to the database.

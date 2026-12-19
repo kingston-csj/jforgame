@@ -10,7 +10,7 @@ Top-level interface for entity cache services. `E` must be an implementation of 
 
 | Method | Description |
 | --- | --- |
-| `E getEntity(Object id)` | Read entity by primary key. Falls back to the database on cache miss and writes the result back to cache; returns `null` when the entity does not exist (`null` is never cached). |
+| `E getEntity(Serializable id)` | Read entity by primary key. Falls back to the database on cache miss and writes the result back to cache; returns `null` when the entity does not exist (`null` is never cached). |
 | `E putEntity(E entity)` | Persists the entity to the database and writes it to cache; returns the entity itself. |
 | `void removeEntity(E entity)` | Deletes the entity from the database and evicts it from cache. The default implementation throws `UnsupportedOperationException`; override it in concrete implementations. |
 
@@ -27,10 +27,10 @@ BaseEntityCacheService(
 
 | Member | Description |
 | --- | --- |
-| `E getEntity(Object id)` | First queries `CacheStore`, then falls back to `DatabaseAccessor.load` on miss and writes the hit back to cache. |
+| `E getEntity(Serializable id)` | First queries `CacheStore`, then falls back to `DatabaseAccessor.load` on miss and writes the hit back to cache. |
 | `E putEntity(E entity)` | Calls `DatabaseAccessor.saveOrUpdate` first, then `CacheStore.put` on success. |
 | `void removeEntity(E entity)` | Calls `DatabaseAccessor.remove` first, then `CacheStore.evict` on success. |
-| `E getOrCreate(Object id, EntityBuilder<E> builder)` | Double-checked locking read; when the entity does not exist, creates it via `builder` and persists it. |
+| `E getOrCreate(Serializable id, EntityBuilder<E> builder)` | Double-checked locking read; when the entity does not exist, creates it via `builder` and persists it. |
 | `Class<E> getEntityClass()` | Returns the entity type handled by this service. |
 | `protected String getCacheName()` | Cache name; defaults to the entity class's `getSimpleName()`, overridable by subclasses. |
 
@@ -45,7 +45,7 @@ Database access SPI, implemented by the business layer to decouple the cache com
 
 | Method | Description |
 | --- | --- |
-| `<E> E load(Class<E> entityClass, Object id)` | Load an entity by primary key; returns `null` when not found. |
+| `<E> E load(Class<E> entityClass, Serializable id)` | Load an entity by primary key; returns `null` when not found. |
 | `void saveOrUpdate(Entity<?> entity)` | Save the entity; update if exists, insert otherwise. |
 | `void remove(Entity<?> entity)` | Delete the entity. |
 

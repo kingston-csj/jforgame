@@ -2,6 +2,7 @@ package jforgame.cache;
 
 import org.junit.Test;
 
+import java.lang.ref.SoftReference;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +17,37 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class LruSoftCacheTest {
+
+    @Test
+    public void collectedSoftEntriesAreRemovedExactlyAtEitherTtl() throws Exception {
+        checkSoftExpiration(10, 0);
+        checkSoftExpiration(0, 10);
+    }
+
+    private void checkSoftExpiration(long accessTtl, long writeTtl) throws Exception {
+        AtomicLong now = new AtomicLong(100);
+        LruSoftCache<Integer, String> cache = new LruSoftCache<>(1, accessTtl, writeTtl, now::get);
+        cache.put(1, "collected");
+        cache.put(2, "live");
+        cache.put(3, "hot");
+
+        Field field = LruSoftCache.class.getDeclaredField("softMap");
+        field.setAccessible(true);
+        Map<?, ?> entries = (Map<?, ?>) field.get(cache);
+        SoftReference<?> collected = (SoftReference<?>) entries.get(1);
+        collected.clear();
+        assertTrue(collected.enqueue());
+        now.set(109);
+        cache.cleanUpExpiredEntries();
+        assertTrue(entries.containsKey(1));
+        now.set(110);
+        cache.cleanUpExpiredEntries();
+        assertFalse(entries.containsKey(1));
+        assertEquals("live", cache.get(2));
+    }
 
     @Test
     public void hardCacheHitCompletesWhileMutationLockIsHeld() throws Exception {

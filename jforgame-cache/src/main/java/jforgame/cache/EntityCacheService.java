@@ -3,6 +3,8 @@ package jforgame.cache;
 
 import jforgame.persist.Entity;
 
+import java.io.Serializable;
+
 /**
  * Interface for entity cache services.
  * Provides methods for getting, saving, and removing entities with caching support.
@@ -18,7 +20,7 @@ public interface EntityCacheService<E extends Entity> {
      * @param id the entity ID
      * @return the entity, or null if not found
      */
-    E getEntity(Object id);
+    E getEntity(Serializable id);
 
     /**
      * Saves or updates an entity.
